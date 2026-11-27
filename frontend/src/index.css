@@ -73,23 +73,41 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-danger: var(--danger);
-  --radius-input: 6px;
-  --radius-card: 10px;
-  --radius-modal: 14px;
-  --shadow-card: var(--shadow);
+  --radius-input: 8px;
+  --radius-card: 14px;
+  --radius-modal: 18px;
+  --shadow-card: var(--shadow-xs);
 }
 
 html, body, #root { height: 100%; }
 body {
-  background: var(--bg);
-  color: var(--text);
+  background: var(--canvas);
+  color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
-h1, h2, h3 { font-weight: 600; }
-.font-display, .display { font-family: var(--font-display); }
+h1 { font-family: var(--font-display); font-weight: 500; letter-spacing: -0.02em; }
+h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
+::selection { background: color-mix(in srgb, var(--brand) 22%, transparent); }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Layered ambient backdrop: a soft brand wash from the top, gold hint at the corner. */
+.app-backdrop {
+  background:
+    radial-gradient(900px 420px at 12% -8%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%),
+    radial-gradient(700px 360px at 100% 0%, color-mix(in srgb, var(--gold) 7%, transparent), transparent 70%),
+    var(--canvas);
+}
+.dark .app-backdrop {
+  background:
+    radial-gradient(900px 460px at 10% -10%, color-mix(in srgb, var(--brand) 13%, transparent), transparent 70%),
+    radial-gradient(700px 360px at 100% 0%, color-mix(in srgb, var(--gold) 8%, transparent), transparent 70%),
+    var(--canvas);
+}
+.hairline-top { box-shadow: inset 0 1px 0 color-mix(in srgb, white 14%, transparent); }
+.eyebrow { font-size: 11px; line-height: 16px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: var(--ink-muted); }
+.tabular { font-variant-numeric: tabular-nums; }
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 
 /* Interactive spotlight card: soft glow follows the pointer */
 .spotlight { position: relative; overflow: hidden; }
@@ -98,9 +116,15 @@ h1, h2, h3 { font-weight: 600; }
   position: absolute; inset: 0; pointer-events: none; opacity: 0;
   transition: opacity 200ms ease-out;
   background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%),
-    color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%);
+    color-mix(in srgb, var(--brand) 11%, transparent), transparent 70%);
 }
 .spotlight:hover::before { opacity: 1; }
+
+@keyframes shimmer { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-sunken) 30%, color-mix(in srgb, var(--surface) 70%, var(--surface-sunken)) 50%, var(--surface-sunken) 70%);
+  background-size: 200% 100%; animation: shimmer 1.6s linear infinite;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

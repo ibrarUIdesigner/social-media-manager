@@ -15,7 +15,7 @@ export function Tooltip({ text, children }: { text: string; children: ReactNode 
       {children}
       {open && (
         <span id={id} role="tooltip"
-          className="absolute left-0 top-full z-30 mt-1 w-56 rounded-input border border-border bg-surface p-2 text-xs text-text shadow-card">
+          className="absolute left-0 top-full z-30 mt-1 w-56 rounded-input border border-line bg-surface p-2.5 text-xs text-ink shadow-md">
           {text}
         </span>
       )}

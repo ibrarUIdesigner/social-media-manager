@@ -5,14 +5,14 @@ import { Button } from './Button'
 import { Tooltip } from './Tooltip'
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-input bg-surface-2', className)} aria-hidden />
+  return <div className={cn('skeleton rounded-input', className)} aria-hidden />
 }
 
 export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
-      <div className="grid size-11 place-items-center rounded-full bg-surface-2 text-muted"><Inbox className="size-5" /></div>
-      <h3 className="text-base">{title}</h3>
+      <div className="grid size-12 place-items-center rounded-full border border-line bg-brand-soft text-brand-ink"><Inbox className="size-5" /></div>
+      <h3 className="text-h2">{title}</h3>
       <p className="max-w-sm text-muted">{body}</p>
       {action}
     </div>
@@ -31,15 +31,15 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 }
 
 const tones = {
-  gray: 'bg-surface-2 text-muted',
-  amber: 'bg-warning/15 text-warning',
-  green: 'bg-success/15 text-success',
-  red: 'bg-danger/15 text-danger',
-  indigo: 'bg-accent/15 text-accent',
+  gray: 'bg-surface-sunken text-ink-muted',
+  amber: 'bg-warning-soft text-warning-ink',
+  green: 'bg-success-soft text-success-ink',
+  red: 'bg-danger-soft text-danger-ink',
+  indigo: 'bg-brand-soft text-brand-ink',
 }
 export function Badge({ tone = 'gray', icon, children }: { tone?: keyof typeof tones; icon?: ReactNode; children: ReactNode }) {
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', tones[tone])}>
+    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-caption', tones[tone])}>
       {icon}{children}
     </span>
   )
@@ -50,13 +50,13 @@ export function MetricCard({ label, value, unavailableReason, updatedAt }: {
   label: string; value: string | null; unavailableReason?: string; updatedAt?: string
 }) {
   return (
-    <div className="rounded-card border border-border bg-surface p-4">
-      <p className="text-xs text-muted">{label}</p>
+    <div className="rounded-card border border-line bg-surface p-4 shadow-xs">
+      <p className="eyebrow">{label}</p>
       {value !== null ? (
-        <p className="mt-1 text-2xl font-semibold">{value}</p>
+        <p className="tabular mt-2 font-display text-metric-sm">{value}</p>
       ) : (
         <Tooltip text={unavailableReason ?? 'No data source connected'}>
-          <p className="mt-1 inline-flex items-center gap-1.5 text-lg text-muted">
+          <p className="mt-2 inline-flex items-center gap-1.5 text-body-lg text-ink-muted">
             Unavailable <Info className="size-3.5" aria-label={unavailableReason} />
           </p>
         </Tooltip>

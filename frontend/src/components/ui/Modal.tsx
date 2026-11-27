@@ -33,16 +33,16 @@ export function Modal({ open, onClose, title, children }: {
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4"
+        <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-[3px] sm:items-center sm:p-4"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
           onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
           <motion.div ref={ref} role="dialog" aria-modal="true" aria-label={title}
-            className="w-full max-w-md rounded-t-modal border border-border bg-surface p-5 shadow-card sm:rounded-modal"
+            className="w-full max-w-md rounded-t-modal border border-line bg-surface p-6 shadow-lg sm:rounded-modal"
             initial={{ y: 24, opacity: 0, scale: 0.98 }} animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 24, opacity: 0 }} transition={{ duration: 0.18, ease: 'easeOut' }}>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg">{title}</h2>
-              <button aria-label="Close" onClick={onClose} className="grid size-8 place-items-center rounded-input text-muted hover:bg-surface-2"><X className="size-4" /></button>
+              <h2 className="font-display text-display-md !text-[22px] !leading-7">{title}</h2>
+              <button aria-label="Close" onClick={onClose} className="grid size-8 place-items-center rounded-input text-muted hover:bg-surface-sunken hover:text-ink"><X className="size-4" /></button>
             </div>
             {children}
           </motion.div>

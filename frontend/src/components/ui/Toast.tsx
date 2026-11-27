@@ -22,7 +22,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {items.map((t) => (
             <motion.div key={t.id} layout initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 40 }} transition={{ duration: 0.2 }}
-              className="pointer-events-auto flex items-center gap-2 rounded-card border border-border bg-surface px-3.5 py-2.5 shadow-card">
+              className="pointer-events-auto flex items-center gap-2 rounded-card border border-line bg-surface px-3.5 py-2.5 shadow-lg">
               {t.kind === 'success'
                 ? <CheckCircle2 className="size-4 text-success" aria-hidden />
                 : <AlertCircle className="size-4 text-danger" aria-hidden />}

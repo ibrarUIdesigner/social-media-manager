@@ -41,8 +41,8 @@ export function WorkspaceSwitcher() {
   return (
     <div ref={root} className="relative">
       <button onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
-        className="flex h-9 items-center gap-2 rounded-input border border-border bg-surface px-2.5 hover:bg-surface-2">
-        <span className="grid size-5 place-items-center rounded bg-accent text-xs font-semibold text-accent-fg">{active.name[0]?.toUpperCase()}</span>
+        className="flex h-9 items-center gap-2 rounded-input border border-line bg-surface px-2.5 shadow-xs transition-colors hover:border-line-strong/60">
+        <span className="grid size-5 place-items-center rounded-xs bg-brand text-xs font-semibold text-brand-on">{active.name[0]?.toUpperCase()}</span>
         <span className="max-w-32 truncate font-medium">{active.name}</span>
         <ChevronsUpDown className="size-3.5 text-muted" aria-hidden />
       </button>
@@ -50,7 +50,7 @@ export function WorkspaceSwitcher() {
         {open && (
           <motion.div role="menu" initial={{ opacity: 0, y: -4, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.15 }}
-            className="absolute left-0 top-full z-40 mt-1.5 w-64 rounded-card border border-border bg-surface p-1.5 shadow-card">
+            className="absolute left-0 top-full z-40 mt-1.5 w-64 rounded-card border border-line bg-surface p-1.5 shadow-lg">
             <p className="px-2 py-1 text-xs text-muted">Workspaces</p>
             {workspaces.map((w) => (
               <button key={w.id} role="menuitemradio" aria-checked={w.id === active.id}

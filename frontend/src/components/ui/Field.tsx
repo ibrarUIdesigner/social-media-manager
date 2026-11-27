@@ -2,8 +2,8 @@ import { useId, type InputHTMLAttributes, type TextareaHTMLAttributes } from 're
 import { cn } from '../../lib/cn'
 
 const base =
-  'w-full rounded-input border border-border bg-surface px-3 text-sm text-text placeholder:text-muted ' +
-  'transition-shadow duration-150 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30'
+  'w-full rounded-input border border-line bg-surface px-3 text-sm text-ink shadow-xs placeholder:text-ink-muted/70 ' +
+  'transition-[border-color,box-shadow] duration-150 hover:border-line-strong/60 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15 aria-[invalid=true]:border-danger'
 
 interface FieldProps { label: string; hint?: string; error?: string }
 
