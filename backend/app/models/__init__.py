@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
@@ -99,3 +99,44 @@ class AuditLog(Base, Timestamps):
     entity_type: Mapped[str] = mapped_column(String(60))
     entity_id: Mapped[str] = mapped_column(String(36))
     details: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class SocialAccount(Base, Timestamps):
+    __tablename__ = "social_accounts"
+    __table_args__ = (UniqueConstraint("workspace_id", "platform", "external_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    platform: Mapped[str] = mapped_column(String(16))  # linkedin | x | facebook | instagram
+    mode: Mapped[str] = mapped_column(String(12), default="api")  # api | fallback
+    external_id: Mapped[str] = mapped_column(String(120))
+    handle: Mapped[str] = mapped_column(String(160), default="")
+    display_name: Mapped[str] = mapped_column(String(160), default="")
+    # connected | expired | error | disconnected | fallback
+    status: Mapped[str] = mapped_column(String(16), default="connected")
+    status_detail: Mapped[str] = mapped_column(Text, default="")
+    capabilities: Mapped[dict] = mapped_column(JSON, default=dict)
+    next_allowed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    connected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AccountToken(Base, Timestamps):
+    __tablename__ = "account_tokens"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    social_account_id: Mapped[str] = mapped_column(ForeignKey("social_accounts.id"), unique=True)
+    access_token_enc: Mapped[str] = mapped_column(Text)
+    refresh_token_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    scopes: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class OAuthState(Base, Timestamps):
+    __tablename__ = "oauth_states"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    state_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"))
+    platform: Mapped[str] = mapped_column(String(16))
+    code_verifier_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

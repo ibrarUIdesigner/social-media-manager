@@ -11,7 +11,8 @@ PostgreSQL. All tables have `id` (UUID, PK), `created_at`, `updated_at`. Workspa
 **verified_facts**: workspace_id, statement, source_note, verified_at, is_active — the only allowed source for factual claims
 
 ## Accounts
-**social_accounts**: workspace_id, platform (`linkedin`|`x`|`facebook`|`instagram`), external_id, handle, status (`connected`|`expired`|`error`|`disconnected`), capabilities (jsonb), next_allowed_at
+**oauth_states**: state_hash (sha256, unique), user_id, workspace_id, platform, code_verifier_enc (PKCE, encrypted), expires_at (10 min), used_at (single use)
+**social_accounts**: workspace_id, platform (`linkedin`|`x`|`facebook`|`instagram`), external_id, handle, mode (`api`|`fallback`), status (`connected`|`expired`|`error`|`disconnected`|`fallback`), status_detail, connected_at, last_checked_at; unique (workspace_id, platform, external_id), capabilities (jsonb), next_allowed_at
 **account_tokens**: social_account_id (unique), access_token_enc, refresh_token_enc, expires_at, scopes
 
 ## Content

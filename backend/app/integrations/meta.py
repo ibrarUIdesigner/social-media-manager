@@ -1,0 +1,90 @@
+"""Shared Meta (Facebook + Instagram) OAuth and Graph helpers."""
+
+from datetime import UTC, datetime, timedelta
+from urllib.parse import urlencode
+
+from app.core.config import get_settings
+from app.integrations.base import AdapterError, TokenSet, check, http
+
+
+def graph(path: str) -> str:
+    return f"https://graph.facebook.com/{get_settings().meta_graph_version}/{path.lstrip('/')}"
+
+
+def dialog_url(scopes: list[str], state: str, redirect_uri: str) -> str:
+    q = {
+        "client_id": get_settings().meta_app_id,
+        "redirect_uri": redirect_uri,
+        "state": state,
+        "scope": ",".join(scopes),
+        "response_type": "code",
+    }
+    return (
+        f"https://www.facebook.com/{get_settings().meta_graph_version}/dialog/oauth?{urlencode(q)}"
+    )
+
+
+def exchange(code: str, redirect_uri: str, scopes: list[str]) -> TokenSet:
+    """Code -> short-lived user token -> long-lived user token (about 60 days)."""
+    s = get_settings()
+    with http() as c:
+        short = check(
+            c.get(
+                graph("oauth/access_token"),
+                params={
+                    "client_id": s.meta_app_id,
+                    "client_secret": s.meta_app_secret,
+                    "redirect_uri": redirect_uri,
+                    "code": code,
+                },
+            ),
+            "Meta token exchange",
+        )
+        if "access_token" not in short:
+            raise AdapterError("Meta token response had no access_token", permanent=True)
+        long = check(
+            c.get(
+                graph("oauth/access_token"),
+                params={
+                    "grant_type": "fb_exchange_token",
+                    "client_id": s.meta_app_id,
+                    "client_secret": s.meta_app_secret,
+                    "fb_exchange_token": short["access_token"],
+                },
+            ),
+            "Meta long-lived token exchange",
+        )
+    exp = long.get("expires_in")
+    return TokenSet(
+        access_token=long.get("access_token", short["access_token"]),
+        expires_at=datetime.now(UTC) + timedelta(seconds=int(exp)) if exp else None,
+        scopes=scopes,
+    )
+
+
+def refresh(token: TokenSet) -> TokenSet:
+    # Meta has no refresh token; long-lived tokens are renewed by the user reconnecting.
+    raise AdapterError("Meta tokens cannot be refreshed silently; reconnect required", True)
+
+
+def pages(token: TokenSet) -> list[dict]:
+    with http() as c:
+        data = check(
+            c.get(
+                graph("me/accounts"),
+                params={
+                    "fields": "id,name,access_token,instagram_business_account{id,username}",
+                    "access_token": token.access_token,
+                },
+            ),
+            "Meta Pages lookup",
+        )
+    return data.get("data", [])
+
+
+def verify_node(node_id: str, token: TokenSet) -> None:
+    with http() as c:
+        check(
+            c.get(graph(node_id), params={"fields": "id", "access_token": token.access_token}),
+            "Meta account check",
+        )

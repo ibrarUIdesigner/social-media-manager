@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { Badge, EmptyState, ErrorState, MetricCard, Skeleton } from '../../components/ui/Feedback'
 import { cn } from '../../lib/cn'
-import { useFacts, useProfile } from '../../lib/queries'
+import { useAccounts, useFacts, useProfile } from '../../lib/queries'
 import { useWorkspace } from '../../lib/session'
 
 const NO_ACCOUNT = 'No social account is connected yet. Metrics appear after account connection and the first metrics sync.'
@@ -27,16 +27,17 @@ const CHARTS = [
 
 /** Metric definitions differ per platform; never present them as identical. */
 const PLATFORMS = [
-  { name: 'LinkedIn', dot: '#0a66c2', reach: 'Impressions (total views, repeat views counted)', growth: 'Followers', note: 'Analytics scope may need extra app approval.' },
-  { name: 'X', dot: 'var(--text)', reach: 'Impressions (times a post was shown)', growth: 'Followers', note: 'Reliable posting and metrics need a paid API tier.' },
-  { name: 'Facebook', dot: '#1877f2', reach: 'Reach (unique accounts) and impressions are separate', growth: 'Page followers', note: 'Pages only, not personal profiles.' },
-  { name: 'Instagram', dot: '#d6249f', reach: 'Reach (unique accounts); views reported separately', growth: 'Followers', note: 'Needs a Business or Creator account linked to a Page.' },
+  { key: 'linkedin', name: 'LinkedIn', dot: '#0a66c2', reach: 'Impressions (total views, repeat views counted)', growth: 'Followers', note: 'Analytics scope may need extra app approval.' },
+  { key: 'x', name: 'X', dot: 'var(--text)', reach: 'Impressions (times a post was shown)', growth: 'Followers', note: 'Reliable posting and metrics need a paid API tier.' },
+  { key: 'facebook', name: 'Facebook', dot: '#1877f2', reach: 'Reach (unique accounts) and impressions are separate', growth: 'Page followers', note: 'Pages only, not personal profiles.' },
+  { key: 'instagram', name: 'Instagram', dot: '#d6249f', reach: 'Reach (unique accounts); views reported separately', growth: 'Followers', note: 'Needs a Business or Creator account linked to a Page.' },
 ]
 
 export function HomePage() {
   const { active, user } = useWorkspace()
   const profile = useProfile()
   const facts = useFacts()
+  const accounts = useAccounts()
   const [chart, setChart] = useState(CHARTS[0].id)
   const [openPlatform, setOpenPlatform] = useState<string | null>(null)
 
@@ -145,12 +146,15 @@ export function HomePage() {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {PLATFORMS.map((pl) => {
             const open = openPlatform === pl.name
+            const mine = (accounts.data ?? []).filter((a) => a.platform === pl.key)
+            const live = mine.filter((a) => a.status === 'connected').length
+            const label = !accounts.data ? '...' : live ? `${live} connected` : mine.some((a) => a.status === 'fallback') ? 'Fallback mode' : mine.some((a) => a.status === 'expired') ? 'Needs reconnect' : 'Not connected'
             return (
               <Card key={pl.name} interactive>
                 <button aria-expanded={open} onClick={() => setOpenPlatform(open ? null : pl.name)} className="w-full p-4 text-left">
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-2 font-medium"><span className="size-2.5 rounded-full" style={{ background: pl.dot }} aria-hidden />{pl.name}</span>
-                    <Badge>Not connected</Badge>
+                    <Badge tone={live ? 'green' : label === 'Needs reconnect' ? 'red' : 'gray'}>{label}</Badge>
                   </div>
                   <AnimatePresence initial={false}>
                     {open && (
@@ -159,6 +163,7 @@ export function HomePage() {
                         <div><dt className="text-muted">Reach metric</dt><dd>{pl.reach}</dd></div>
                         <div><dt className="text-muted">Audience metric</dt><dd>{pl.growth}</dd></div>
                         <div><dt className="text-muted">Access note</dt><dd>{pl.note}</dd></div>
+                        <Link to="/accounts" className="inline-flex items-center gap-1 text-accent hover:underline">Manage accounts <ArrowRight className="size-3" /></Link>
                       </motion.dl>
                     )}
                   </AnimatePresence>

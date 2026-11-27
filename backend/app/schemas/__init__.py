@@ -114,3 +114,37 @@ class AITestOut(BaseModel):
     input_tokens: int | None
     output_tokens: int | None
     facts_in_context: int
+
+
+class PlatformOut(BaseModel):
+    platform: str
+    label: str
+    configured: bool
+    env_vars: list[str]
+
+
+class PlatformsOut(BaseModel):
+    platforms: list[PlatformOut]
+    encryption_ready: bool
+
+
+class SocialAccountOut(ORM):
+    id: str
+    platform: str
+    mode: str
+    handle: str
+    display_name: str
+    status: str
+    status_detail: str
+    capabilities: dict
+    connected_at: datetime | None
+    last_checked_at: datetime | None
+
+
+class ConnectOut(BaseModel):
+    auth_url: str
+
+
+class FallbackIn(BaseModel):
+    platform: str = Field(pattern="^(linkedin|x|facebook|instagram)$")
+    handle: str = Field(min_length=1, max_length=160)

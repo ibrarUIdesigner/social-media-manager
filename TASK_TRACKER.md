@@ -38,6 +38,30 @@ Update this file at the end of every work session. Newest delivery report goes a
 - [ ] Approval workflow and statuses
 - [ ] Phase 2 tests and delivery report
 
+## Phase 2 (spec order) — Social integrations (see SPEC_ALIGNMENT.md)
+- [x] PlatformAdapter interface (connection + health; publish/metrics/comments added in later phases)
+- [x] Token encryption service (AES-GCM)
+- [x] OAuth connect flow (state single-use, PKCE for X, state bound to user + workspace)
+- [x] LinkedIn adapter (OAuth, profile, health) - untested live
+- [x] X adapter (OAuth2 PKCE, refresh, health) - untested live
+- [x] Facebook Page adapter (one account per Page, Page tokens) - untested live
+- [x] Instagram adapter (Business/Creator via linked Page) - untested live
+- [x] Account health check, disconnect (deletes credentials), remove, fallback mode
+- [x] Accounts UI and live dashboard platform status
+- [ ] Live verification per platform (needs developer apps and credentials)
+- [ ] Meta app review submitted; LinkedIn product approval; X API tier decision
+- [ ] Scheduled background health checks (needs scheduler, Phase 4)
+- [ ] Token-expiry in-app notification (needs notifications, Phase 7)
+
+### Phase 2 delivery report
+**Completed:** adapters and OAuth flow for LinkedIn, X, Facebook Pages, Instagram; encrypted token storage; health check; disconnect; fallback mode; Accounts UI.
+**Files:** `backend/app/integrations/**`, `backend/app/services/accounts.py`, `backend/app/api/accounts.py`, `backend/app/core/crypto.py`, `backend/alembic/versions/0002_*`, `backend/tests/test_accounts.py`, `frontend/src/features/accounts/**`.
+**DB:** migration 0002 (social_accounts, account_tokens, oauth_states); upgrade/downgrade verified.
+**Dependencies added:** `cryptography` (AES-GCM for tokens at rest).
+**Tests:** 13 new backend tests with httpx.MockTransport fixtures (25 total pass): encryption, PKCE verifier/challenge match, single-use and cross-user/platform state rejection, per-Page accounts, tokens never in API/audit output, expiry and 401 handling, disconnect deletes credentials, isolation, fallback. Browser check of Accounts page and fallback flow.
+**UNTESTED LIVE:** all four adapters. Endpoint URLs, scopes and response shapes follow the platforms' public docs as recalled and are exercised only against fixtures; confirm each with real credentials before relying on them. Meta Graph version is configurable (`META_GRAPH_VERSION`).
+**Known limitations:** no publish/metrics/comments yet; health checks run on demand only; Meta tokens (about 60 days) cannot be renewed silently, the user reconnects; LinkedIn refresh tokens only for approved partners; X API tier is detected as "unknown".
+
 ## Phase 3 — Publishing (LinkedIn, X)
 - [ ] Decide X API tier (paid vs fallback)
 - [ ] Apply for LinkedIn product access

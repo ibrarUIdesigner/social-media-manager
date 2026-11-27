@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/shell/AppShell'
 import { ErrorState, Skeleton } from './components/ui/Feedback'
+import { AccountsPage } from './features/accounts/AccountsPage'
 import { ActivityPage } from './features/activity/ActivityPage'
 import { ForgotPage, LoginPage, RegisterPage, ResetPage } from './features/auth/AuthPages'
 import { BrandPage } from './features/brand/BrandPage'
@@ -29,6 +30,7 @@ function Authed() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
+          <Route path="accounts" element={<AccountsPage />} />
           <Route path="brand" element={<BrandPage />} />
           <Route path="facts" element={<FactsPage />} />
           <Route path="playground" element={<PlaygroundPage />} />

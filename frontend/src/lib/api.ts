@@ -67,3 +67,13 @@ export interface BrandProfile {
 export interface Fact { id: string; statement: string; source_note: string; verified_at: string; is_active: boolean }
 export interface AuditEntry { id: string; action: string; entity_type: string; entity_id: string; details: Record<string, unknown>; created_at: string }
 export interface AITestResult { text: string; model: string; input_tokens: number | null; output_tokens: number | null; facts_in_context: number }
+
+export type Platform = 'linkedin' | 'x' | 'facebook' | 'instagram'
+export type AccountStatus = 'connected' | 'expired' | 'error' | 'disconnected' | 'fallback'
+export interface SocialAccount {
+  id: string; platform: Platform; mode: 'api' | 'fallback'; handle: string; display_name: string
+  status: AccountStatus; status_detail: string; capabilities: Record<string, unknown>
+  connected_at: string | null; last_checked_at: string | null
+}
+export interface PlatformInfo { platform: Platform; label: string; configured: boolean; env_vars: string[] }
+export interface PlatformsResponse { platforms: PlatformInfo[]; encryption_ready: boolean }

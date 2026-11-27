@@ -31,6 +31,16 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     ai_model: str = "claude-sonnet-5-5"
     dev_print_reset_links: bool = False
+    # Social integrations. Empty client id => platform "not configured" (fallback mode only).
+    token_encryption_key: str = ""  # urlsafe-base64 of 32 random bytes
+    oauth_redirect_base: str = ""  # defaults to frontend_origin (Vite proxies /api)
+    linkedin_client_id: str = ""
+    linkedin_client_secret: str = ""
+    x_client_id: str = ""
+    x_client_secret: str = ""
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    meta_graph_version: str = "v21.0"
 
 
 @lru_cache

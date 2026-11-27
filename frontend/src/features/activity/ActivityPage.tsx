@@ -6,6 +6,11 @@ import { useAudit } from '../../lib/queries'
 
 const LABELS: Record<string, string> = {
   'workspace.create': 'Workspace created',
+  'account.connect': 'Account connected',
+  'account.disconnect': 'Account disconnected',
+  'account.fallback_add': 'Fallback account added',
+  'account.remove': 'Account removed',
+  'account.health_failed': 'Account health check failed',
   'brand_profile.update': 'Brand profile updated',
   'fact.create': 'Verified fact added',
   'fact.update': 'Verified fact changed',

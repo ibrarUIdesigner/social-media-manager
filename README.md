@@ -27,6 +27,15 @@ npm run dev
 
 Open http://localhost:5173 and register. To enable the AI playground set `AI_PROVIDER=claude` and `ANTHROPIC_API_KEY` in `backend/.env`.
 
+## Connecting social accounts (Phase 2)
+1. Generate `TOKEN_ENCRYPTION_KEY` (command in `backend/.env.example`) and put it in `backend/.env`.
+2. Create a developer app per platform and register this redirect URI (replace the origin if you changed `FRONTEND_ORIGIN`):
+   - `http://localhost:5173/api/oauth/linkedin/callback`
+   - `http://localhost:5173/api/oauth/x/callback`
+   - `http://localhost:5173/api/oauth/facebook/callback` and `.../instagram/callback` (same Meta app)
+3. Put the client ids/secrets in `backend/.env`, restart the backend, then use **Accounts**.
+Without credentials, every platform can still be added in fallback mode (draft and export only).
+
 ## Tests
 
 ```powershell
