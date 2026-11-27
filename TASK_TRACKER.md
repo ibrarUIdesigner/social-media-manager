@@ -4,27 +4,27 @@ Status key: `[ ]` todo · `[~]` in progress · `[x]` done · `[!]` blocked
 Update this file at the end of every work session. Newest delivery report goes at the bottom.
 
 ## Phase 0 — Setup
-- [ ] Create repo layout (frontend/, backend/)
-- [ ] Docker Compose with Postgres
-- [ ] Env templates (.env.example) for backend and frontend
-- [ ] Lint/format config (ESLint, Prettier, Ruff)
-- [ ] CI skeleton (lint + tests)
-- [ ] Health check endpoint
+- [x] Create repo layout (frontend/, backend/)
+- [!] Docker Compose with Postgres (Docker not installed on dev machine; SQLite used locally. Needs psycopg driver + compose file)
+- [x] Env templates (.env.example) for backend and frontend
+- [x] Lint/format config (ESLint, Prettier, Ruff)
+- [x] CI skeleton (lint + tests)
+- [x] Health check endpoint
 
 ## Phase 1 — Foundation
-- [ ] Alembic setup and first migration
-- [ ] Auth: register, login, logout, refresh rotation, password reset
-- [ ] Workspace model and isolation dependency
-- [ ] Workspace switcher (personal / agency)
-- [ ] Brand profile API and UI (seed from Muhammad Ibrar headline, user confirms)
-- [ ] Verified facts API and UI
-- [ ] Theme system, light and dark, no flash on load
-- [ ] App shell: sidebar, top bar, mobile tab bar
-- [ ] Base UI components (see DESIGN.md section 6)
-- [ ] AI provider interface and Claude implementation
-- [ ] Prompt context builder (profile + pillars + facts)
-- [ ] Audit log
-- [ ] Phase 1 tests and delivery report
+- [x] Alembic setup and first migration
+- [x] Auth: register, login, logout, refresh rotation, password reset
+- [x] Workspace model and isolation dependency
+- [x] Workspace switcher (personal / agency)
+- [x] Brand profile API and UI (seed from Muhammad Ibrar headline, user confirms)
+- [x] Verified facts API and UI
+- [x] Theme system, light and dark, no flash on load
+- [x] App shell: sidebar, top bar, mobile tab bar
+- [~] Base UI components (built: Button, Input, Textarea, TagInput, Card, Badge, Modal, ConfirmDialog, Toast, Tooltip, Skeleton, EmptyState, ErrorState, MetricCard; remaining: Tabs, Select, Table, DatePicker, PostPreview)
+- [x] AI provider interface and Claude implementation
+- [x] Prompt context builder (profile + pillars + facts)
+- [x] Audit log
+- [x] Phase 1 tests and delivery report
 
 ## Phase 2 — Content Studio
 - [ ] Ideas sources config and ingestion job
@@ -101,4 +101,12 @@ Update this file at the end of every work session. Newest delivery report goes a
 - Preferred email provider for reports.
 
 ## Delivery reports
-_None yet._
+### Phase 0-1 (Foundation)
+**Completed:** FastAPI backend (argon2 auth, JWT httpOnly cookie + CSRF double-submit, refresh rotation with reuse detection, password reset, auth rate limiting); workspace isolation dependency; brand profile and verified facts CRUD; audit log; AI provider abstraction (Claude) with prompt context builder and `/api/ai/test`; React app shell with command palette, workspace switcher, theme system, Home setup checklist, Brand profile with live preview, Facts, AI playground, Activity log, Roadmap.
+**Files:** `backend/app/**`, `backend/alembic/versions/0001_phase_1_foundation.py`, `backend/tests/**`, `frontend/src/**`, `.github/workflows/ci.yml`, `README.md`.
+**DB changes:** migration 0001 (users, refresh_tokens, password_reset_tokens, workspaces, brand_profiles, verified_facts, audit_log). Added `password_reset_tokens` and `brand_profiles.is_confirmed` (documented in DATABASE_SCHEMA.md). Upgrade/downgrade verified on SQLite.
+**Integrations:** Anthropic SDK via `ClaudeProvider` - **untested live** (no API key used; unconfigured path tested).
+**Tests:** backend 12 pytest (auth, CSRF, rotation/reuse, isolation, facts+audit, profile confirm, AI unconfigured, prompt context, reset flow); frontend 3 vitest; manual browser check of register, Home, command palette, dark theme, profile confirm.
+**Dependency notes:** framer-motion added for the requested interactive UI. React Hook Form + Zod from TECH_SPEC not added yet; forms use controlled inputs plus server-side Pydantic validation.
+**Known limitations:** Docker Compose/Postgres not done; password-reset email not sent (link printed to console only when `DEV_PRINT_RESET_LINKS=true`); in-memory rate limiter (single process); no frontend e2e tests; password-reset and agency flows tested via API only.
+**Remaining:** Phase 2 onward; open questions in this file (services/pillars confirmation, email provider).

@@ -1,5 +1,7 @@
 # IMPLEMENTATION_PLAN — BrandPilot
 
+> **Phase order superseded by `SPEC_ALIGNMENT.md`** (spec order: Foundation, Social integrations, AI Content Studio, Media and publishing, Analytics, Engagement and leads, AI marketing automation, Revenue and optimization). Phase contents below remain the detailed task source until each phase is re-planned.
+
 Each phase ends with a working app, tests, updated docs, and the delivery report required in `AGENTS.md`.
 
 ## Phase 0 — Project setup

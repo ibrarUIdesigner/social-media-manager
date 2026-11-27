@@ -48,6 +48,9 @@ BrandPilot is a personal AI-powered social media marketing and client acquisitio
 - Generate platform-specific content, never one post copy-pasted everywhere.
 - Factual claims must come from the verified facts store (`verified_facts` table). If a claim is not verified, write without it or flag it for review.
 - Recommendations cite the actual metrics used and name missing metrics.
+- Never claim a content type caused a conversion without attribution evidence; label correlations as correlations.
+- Never invent client results, metrics, testimonials, experiences, certifications or achievements.
+- Track AI token usage and cost per call.
 
 ## Code conventions
 - TypeScript strict mode; no `any` without a comment.

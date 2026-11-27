@@ -5,8 +5,9 @@ PostgreSQL. All tables have `id` (UUID, PK), `created_at`, `updated_at`. Workspa
 ## Identity
 **users**: email (unique), password_hash, display_name, is_active
 **sessions / refresh_tokens**: user_id, token_hash, expires_at, revoked_at
+**password_reset_tokens**: user_id, token_hash (sha256, unique), expires_at, used_at
 **workspaces**: owner_id → users, type (`personal` | `agency`), name, slug, timezone
-**brand_profiles**: workspace_id (unique), display_name, headline, bio, tone, audience, services (jsonb), pillars (jsonb), ctas (jsonb), banned_topics (jsonb), links (jsonb)
+**brand_profiles**: workspace_id (unique), display_name, headline, bio, tone, audience, services (jsonb), pillars (jsonb), ctas (jsonb), banned_topics (jsonb), links (jsonb), is_confirmed (bool; starter values are unconfirmed until the user confirms)
 **verified_facts**: workspace_id, statement, source_note, verified_at, is_active — the only allowed source for factual claims
 
 ## Accounts
