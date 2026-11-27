@@ -4,6 +4,7 @@ import {
   type AITestResult, type AuditEntry, type BrandProfile, type Fact, type Platform, type PlatformsResponse,
   type SocialAccount, type Workspace, type ContentItem, type Variant, type PlatformRule, type GenerateRequest, type AIUsage,
   type MediaAsset, type ReviewEntry, type CalendarEntry, type Attempt, type Automation, upload,
+  type AnalyticsOverview, type PostMetricsRow, type BestTimes, type SyncSummary,
 } from './api'
 import { useWorkspace } from './session'
 
@@ -237,6 +238,37 @@ export function useAutomationMutation() {
       patch<Automation>(v.platform ? `/automation/${v.platform}` : '/automation', v.patch),
     onSuccess: (data) => {
       qc.setQueryData(['automation', active.id], data)
+      void qc.invalidateQueries({ queryKey: ['audit', active.id] })
+    },
+  })
+}
+
+// ---------------------------------------------------------------- Phase 5: analytics
+export function useOverview(days = 30) {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['analytics', active.id, 'overview', days], queryFn: () => get<AnalyticsOverview>(`/analytics/overview?days=${days}`) })
+}
+export function usePostRows(days: number, platform: string, sort: string) {
+  const { active } = useWorkspace()
+  const qs = new URLSearchParams({ days: String(days), sort, ...(platform ? { platform } : {}) }).toString()
+  return useQuery({ queryKey: ['analytics', active.id, 'posts', qs], queryFn: () => get<{ sort: string; rows: PostMetricsRow[] }>(`/analytics/posts?${qs}`), placeholderData: (p) => p })
+}
+export function useBestTimes() {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['analytics', active.id, 'best-times'], queryFn: () => get<BestTimes>('/analytics/best-times') })
+}
+export function useKpiHistory(name: string, enabled: boolean) {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['analytics', active.id, 'history', name], enabled, queryFn: () => get<{ date: string; value: number | null }[]>(`/analytics/kpi-history?name=${name}`) })
+}
+export function useSync() {
+  const { active } = useWorkspace()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: () => post<SyncSummary>('/analytics/sync'),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['analytics', active.id] })
+      void qc.invalidateQueries({ queryKey: ['accounts', active.id] })
       void qc.invalidateQueries({ queryKey: ['audit', active.id] })
     },
   })

@@ -3,6 +3,7 @@ from app.integrations import meta
 from app.integrations.base import (
     AccountInfo,
     AdapterError,
+    MetricsResult,
     PublishRequest,
     PublishResult,
     TokenSet,
@@ -16,6 +17,7 @@ SCOPES = [
     "pages_show_list",
     "pages_read_engagement",
 ]
+IG_INSIGHTS = {"reach": "reach", "saved": "saves", "shares": "shares", "views": "views"}
 
 
 class InstagramAdapter:
@@ -96,3 +98,50 @@ class InstagramAdapter:
         if not pub.get("id"):
             raise AdapterError("Instagram published but returned no media id", permanent=True)
         return PublishResult(ids=[str(pub["id"])], url="", raw="HTTP 200")
+
+    def fetch_account_stats(self, account: AccountInfo, token: TokenSet) -> MetricsResult:
+        with http() as c:
+            data = check(
+                c.get(
+                    meta.graph(account.external_id),
+                    params={
+                        "fields": "followers_count,media_count",
+                        "access_token": token.access_token,
+                    },
+                ),
+                "Instagram account stats",
+            )
+        if "followers_count" in data:
+            return MetricsResult(available={"followers": float(data["followers_count"])})
+        return MetricsResult(unavailable={"followers": "unsupported"})
+
+    def fetch_post_metrics(
+        self, account: AccountInfo, token: TokenSet, post_id: str
+    ) -> MetricsResult:
+        """Instagram reports `views` and `reach`; it has no `impressions` for new media, and
+        views are not the same measurement as impressions, so they are kept separate."""
+        out = MetricsResult(
+            unavailable={"impressions": "unsupported", "link_clicks": "unsupported"}
+        )
+        tok = token.access_token
+        with http() as c:
+            r = c.get(
+                meta.graph(post_id),
+                params={"fields": "like_count,comments_count", "access_token": tok},
+            )
+            if r.status_code in (401, 403):
+                out.unavailable.update({"likes": "permission", "comments": "permission"})
+            else:
+                d = check(r, "Instagram media")
+                for key, name in (("like_count", "likes"), ("comments_count", "comments")):
+                    if key in d:
+                        out.available[name] = float(d[key])
+                    else:
+                        out.unavailable[name] = "unsupported"  # e.g. likes hidden by the owner
+            for api_metric, name in IG_INSIGHTS.items():
+                val, why = meta._insight(c, post_id, api_metric, tok)
+                if val is None:
+                    out.unavailable[name] = why or "unsupported"
+                else:
+                    out.available[name] = val
+        return out

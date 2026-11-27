@@ -31,10 +31,10 @@ PostgreSQL. All tables have `id` (UUID, PK), `created_at`, `updated_at`. Workspa
 **audit_log**: workspace_id, actor_id, action, entity_type, entity_id, details (jsonb)
 
 ## Analytics
-**post_metrics_raw**: post_variant_id, captured_at, metric_name, value (numeric), period — only metrics the API returned
-**metric_gaps**: post_variant_id or social_account_id, metric_name, reason (`permission`|`tier`|`unsupported`|`not_yet_available`), checked_at
-**account_stats_raw**: social_account_id, captured_at, metric_name, value
-**kpi_snapshots**: workspace_id, period_start, period_end, kpi_name, value, formula_version, inputs (jsonb) — normalized KPIs derived from raw tables and leads
+**post_metrics_raw** (Phase 5: workspace_id added; every capture kept): post_variant_id, captured_at, metric_name, value (numeric), period — only metrics the API returned
+**metric_gaps** (Phase 5: workspace_id added, one row per post or account and metric): post_variant_id or social_account_id, metric_name, reason (`permission`|`tier`|`unsupported`|`not_yet_available`), checked_at
+**account_stats_raw** (Phase 5: workspace_id added): social_account_id, captured_at, metric_name, value
+**kpi_snapshots** (Phase 5: period_days, snapshot_date unique per day, formula_version, inputs jsonb): workspace_id, period_start, period_end, kpi_name, value, formula_version, inputs (jsonb) — normalized KPIs derived from raw tables and leads
 No analytics numbers are inserted by seed data in production.
 
 ## Engagement

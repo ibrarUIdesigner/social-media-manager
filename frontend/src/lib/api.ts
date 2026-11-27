@@ -143,3 +143,35 @@ export interface AutomationRow {
   quiet_start: string | null; quiet_end: string | null; max_retries: number
 }
 export interface Automation { workspace: AutomationRow; platforms: AutomationRow[]; scheduler_enabled: boolean }
+
+// ---------------------------------------------------------------- analytics
+export interface Kpi {
+  name: string; label: string; group?: string; unit?: 'count' | 'percent'; value: number | null
+  formula?: string; formula_version?: string; inputs?: Record<string, unknown>
+  coverage?: { with: number; total: number } | null; reason: string | null
+}
+export interface FollowerPoint { date: string; platform: Platform; account: string; value: number }
+export interface PostDay { date: string; posts: number; impressions: number | null; reach: number | null; engagements: number | null }
+export interface AggMetric { value: number | null; posts_with: number; posts_total: number }
+export interface PlatformStats {
+  platform: Platform; connected_accounts: number; posts_published: number; followers: number | null
+  impressions: AggMetric; reach: AggMetric; views: AggMetric; engagements: AggMetric
+  engagement_rate_impressions: number | null; engagement_rate_reach: number | null
+  definitions: Record<string, string>
+}
+export interface AnalyticsOverview {
+  days: number; last_synced: string | null; kpis: Kpi[]; business: Kpi[]
+  followers_series: FollowerPoint[]; posts_series: PostDay[]; platforms: PlatformStats[]
+}
+export interface PostMetricsRow {
+  variant_id: string; item_id: string; title: string; platform: Platform; published_at: string
+  platform_post_id: string; metrics: Record<string, number>; unavailable: Record<string, string>
+  derived: { engagements: number | null; engagement_rate_impressions: number | null; engagement_rate_reach: number | null }
+  captured_at: string | null; rank: number | null; leads: number | null
+}
+export interface BestTimes {
+  sufficient: boolean; samples: number; min_total: number; min_per_bucket: number; metric: string; caveat: string
+  reason: string | null; hours: { label: string; posts: number; avg_engagement_rate: number }[]
+  days: { label: string; posts: number; avg_engagement_rate: number }[]
+}
+export interface SyncSummary { accounts_synced: number; posts_synced: number; gaps: number; errors: string[]; skipped: string[]; last_synced: string | null }

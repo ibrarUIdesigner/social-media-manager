@@ -22,5 +22,5 @@ export function ImportanceBadge({ importance }: { importance: Importance }) {
 }
 
 export const PLATFORM_LABEL: Record<Platform, string> = { linkedin: 'LinkedIn', x: 'X', facebook: 'Facebook', instagram: 'Instagram' }
-export const PLATFORM_DOT: Record<Platform, string> = { linkedin: '#0a66c2', x: 'var(--text)', facebook: '#1877f2', instagram: '#d6249f' }
+export const PLATFORM_DOT: Record<Platform, string> = { linkedin: 'var(--platform-linkedin)', x: 'var(--platform-x)', facebook: 'var(--platform-facebook)', instagram: 'var(--platform-instagram)' }
 export const ALL_PLATFORMS: Platform[] = ['linkedin', 'instagram', 'facebook', 'x']

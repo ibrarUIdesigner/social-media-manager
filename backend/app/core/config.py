@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     ai_provider: str = "none"
     anthropic_api_key: str = ""
     ai_model: str = "claude-sonnet-5-5"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3-flash-preview"
+    groq_api_key: str = ""
+    groq_model: str = "openai/gpt-oss-120b"
     dev_print_reset_links: bool = False
     # Social integrations. Empty client id => platform "not configured" (fallback mode only).
     token_encryption_key: str = ""  # urlsafe-base64 of 32 random bytes
@@ -53,6 +57,7 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = True
     scheduler_interval_seconds: int = 30
     stuck_publishing_minutes: int = 10
+    analytics_interval_minutes: int = 180  # "several times daily"
     media_dir: str = ""  # defaults to backend/storage
     # Instagram needs publicly reachable media URLs. Set to your public backend origin
     # (for example an HTTPS tunnel). Blank means Instagram publishing is unavailable.

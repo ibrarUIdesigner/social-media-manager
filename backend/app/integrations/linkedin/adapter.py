@@ -6,6 +6,7 @@ from app.core.config import get_settings
 from app.integrations.base import (
     AccountInfo,
     AdapterError,
+    MetricsResult,
     PublishRequest,
     PublishResult,
     TokenSet,
@@ -165,4 +166,19 @@ class LinkedInAdapter:
             ids=[post_id],
             url=f"https://www.linkedin.com/feed/update/{post_id}/",
             raw=f"HTTP {r.status_code}",
+        )
+
+    def fetch_account_stats(self, account: AccountInfo, token: TokenSet) -> MetricsResult:
+        # Follower and post analytics need LinkedIn's Community Management / member analytics
+        # products, which require separate approval. We do not call restricted endpoints.
+        return MetricsResult(unavailable={"followers": "permission"})
+
+    def fetch_post_metrics(
+        self, account: AccountInfo, token: TokenSet, post_id: str
+    ) -> MetricsResult:
+        return MetricsResult(
+            unavailable={
+                m: "permission"
+                for m in ("impressions", "reach", "likes", "comments", "shares", "link_clicks")
+            }
         )

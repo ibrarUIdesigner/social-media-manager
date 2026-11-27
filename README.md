@@ -43,6 +43,12 @@ Without credentials, every platform can still be added in fallback mode (draft a
 - Instagram fetches images from a public URL. Set `PUBLIC_MEDIA_BASE_URL` to a publicly reachable HTTPS address of this backend (for example a tunnel). Leave it blank and Instagram publishing stays unavailable.
 - Every publishing attempt is logged and kept. If the app crashes mid-publish, the post is marked failed and you confirm before it is retried, to avoid a duplicate.
 
+## Analytics (Phase 5)
+- Metrics are captured automatically about every 3 hours (`ANALYTICS_INTERVAL_MINUTES`) and on demand with **Sync now**. Each capture is a new snapshot, so history is kept.
+- Only values a platform returned are shown. Anything else reads **Unavailable** with the reason (permission, API tier, not supported, not yet available). LinkedIn analytics need a separate LinkedIn approval, so they stay Unavailable until you have it.
+- Impressions, reach and views are different measurements and are never added together. Open **How is this calculated?** on any KPI to see its formula, version and inputs.
+- Best-time suggestions only appear after 15 posts with engagement data (5 per time slot), and they show association, not proof.
+
 ## Tests
 
 ```powershell

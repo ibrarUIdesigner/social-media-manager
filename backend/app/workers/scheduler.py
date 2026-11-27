@@ -38,6 +38,32 @@ def tick(now: datetime | None = None) -> dict:
     return results
 
 
+def analytics_tick(now: datetime | None = None) -> dict:
+    """Capture metrics for every workspace (read-only against platforms; independent of the
+    publishing pause). One failing workspace does not stop the others."""
+    from sqlalchemy import select
+
+    from app.models import Workspace
+    from app.services import analytics
+
+    now = now or publishing.now_utc()
+    totals = {"workspaces": 0, "posts_synced": 0, "errors": 0}
+    with SessionLocal() as db:
+        ids = list(db.scalars(select(Workspace.id)))
+    for wid in ids:
+        try:
+            with SessionLocal() as db:
+                ws = db.get(Workspace, wid)
+                r = analytics.sync_workspace(db, ws, now)
+            totals["workspaces"] += 1
+            totals["posts_synced"] += r["posts_synced"]
+            totals["errors"] += len(r["errors"])
+        except Exception:
+            log.exception("analytics sync failed for workspace %s", wid)
+            totals["errors"] += 1
+    return totals
+
+
 def start_scheduler() -> BackgroundScheduler | None:
     s = get_settings()
     if not s.scheduler_enabled:
@@ -50,6 +76,14 @@ def start_scheduler() -> BackgroundScheduler | None:
         max_instances=1,
         coalesce=True,
         id="publish-tick",
+    )
+    sched.add_job(
+        analytics_tick,
+        "interval",
+        minutes=s.analytics_interval_minutes,
+        max_instances=1,
+        coalesce=True,
+        id="analytics-tick",
     )
     sched.start()
     log.info("Scheduler started (every %ss)", s.scheduler_interval_seconds)

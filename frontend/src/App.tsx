@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/shell/AppShell'
 import { ErrorState, Skeleton } from './components/ui/Feedback'
 import { AccountsPage } from './features/accounts/AccountsPage'
+import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { ApprovalsPage } from './features/approvals/ApprovalsPage'
 import { CalendarPage } from './features/calendar/CalendarPage'
 import { MediaPage } from './features/media/MediaPage'
@@ -38,6 +39,7 @@ function Authed() {
           <Route index element={<HomePage />} />
           <Route path="studio" element={<StudioPage />} />
           <Route path="drafts" element={<DraftsPage />} />
+          <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="media" element={<MediaPage />} />

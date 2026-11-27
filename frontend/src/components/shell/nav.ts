@@ -1,9 +1,10 @@
-import { Activity, BadgeCheck, CalendarDays, FileText, Home, Image, Map, Palette, PenLine, Plug, Send, ShieldCheck, Sparkles, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, BadgeCheck, CalendarDays, FileText, Home, Image, Map, Palette, PenLine, Plug, Send, ShieldCheck, Sparkles, type LucideIcon } from 'lucide-react'
 
 export interface NavItem { group: string; to: string; label: string; icon: LucideIcon; keywords: string }
 
 export const NAV: NavItem[] = [
   { group: 'Overview', to: '/', label: 'Dashboard', icon: Home, keywords: 'home overview kpi analytics performance' },
+  { group: 'Overview', to: '/analytics', label: 'Analytics', icon: BarChart3, keywords: 'metrics kpi reach impressions engagement followers performance ranking best time sync' },
   { group: 'Create', to: '/studio', label: 'Content Studio', icon: PenLine, keywords: 'write generate post repurpose linkedin x facebook instagram caption hashtags' },
   { group: 'Create', to: '/drafts', label: 'Drafts', icon: FileText, keywords: 'content posts review saved' },
   { group: 'Create', to: '/approvals', label: 'Approvals', icon: ShieldCheck, keywords: 'review approve reject schedule publish now' },

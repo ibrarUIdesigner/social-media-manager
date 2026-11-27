@@ -3,6 +3,7 @@ from app.integrations import meta
 from app.integrations.base import (
     AccountInfo,
     AdapterError,
+    MetricsResult,
     PublishRequest,
     PublishResult,
     TokenSet,
@@ -11,6 +12,11 @@ from app.integrations.base import (
 )
 
 SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts"]
+FB_INSIGHTS = {
+    "post_impressions": "impressions",
+    "post_impressions_unique": "reach",
+    "post_clicks": "link_clicks",
+}
 
 
 class FacebookAdapter:
@@ -82,3 +88,57 @@ class FacebookAdapter:
         return PublishResult(
             ids=[str(post_id)], url=f"https://www.facebook.com/{post_id}", raw="HTTP 200"
         )
+
+    def fetch_account_stats(self, account: AccountInfo, token: TokenSet) -> MetricsResult:
+        with http() as c:
+            data = check(
+                c.get(
+                    meta.graph(account.external_id),
+                    params={
+                        "fields": "followers_count,fan_count",
+                        "access_token": token.access_token,
+                    },
+                ),
+                "Facebook Page stats",
+            )
+        out = MetricsResult()
+        if "followers_count" in data:
+            out.available["followers"] = float(data["followers_count"])
+        else:
+            out.unavailable["followers"] = "unsupported"
+        return out
+
+    def fetch_post_metrics(
+        self, account: AccountInfo, token: TokenSet, post_id: str
+    ) -> MetricsResult:
+        out = MetricsResult()
+        tok = token.access_token
+        with http() as c:
+            r = c.get(
+                meta.graph(post_id),
+                params={
+                    "fields": "reactions.summary(total_count).limit(0),"
+                    "comments.summary(total_count).limit(0),shares",
+                    "access_token": tok,
+                },
+            )
+            if r.status_code in (401, 403):
+                reason = "permission"
+                out.unavailable.update({m: reason for m in ("reactions", "comments", "shares")})
+            else:
+                d = check(r, "Facebook post engagement")
+                for key, name in (("reactions", "reactions"), ("comments", "comments")):
+                    total = (d.get(key) or {}).get("summary", {}).get("total_count")
+                    if total is None:
+                        out.unavailable[name] = "unsupported"
+                    else:
+                        out.available[name] = float(total)
+                # Facebook omits `shares` when a post has none, so absence means zero here.
+                out.available["shares"] = float((d.get("shares") or {}).get("count", 0))
+            for api_metric, name in FB_INSIGHTS.items():
+                val, why = meta._insight(c, post_id, api_metric, tok)
+                if val is None:
+                    out.unavailable[name] = why or "unsupported"
+                else:
+                    out.available[name] = val
+        return out

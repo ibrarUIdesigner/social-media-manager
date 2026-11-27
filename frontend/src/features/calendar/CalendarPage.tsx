@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
-import { Card, PageHeader } from '../../components/ui/Card'
+import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/Toast'
@@ -61,7 +61,7 @@ export function CalendarPage() {
 
   const chip = (e: CalendarEntry) => (
     <button key={e.variant_id} onClick={() => setOpen(e)} {...dragProps(e)} title={`${e.title} · ${PLATFORM_LABEL[e.platform]} · ${e.status.replace('_', ' ')}`}
-      className={cn('flex w-full items-center gap-1.5 truncate rounded-input border-l-[3px] bg-surface-2 px-1.5 py-1 text-left text-xs hover:bg-border', e.status === 'scheduled' && e.account_id && 'cursor-grab')}
+      className={cn('flex w-full items-center gap-1.5 truncate rounded-md border border-l-[3px] border-line bg-surface px-1.5 py-1 text-left text-[11px] shadow-xs transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-sm', e.status === 'scheduled' && e.account_id && 'cursor-grab')}
       style={{ borderLeftColor: EDGE[e.status] }}>
       <span className="size-1.5 shrink-0 rounded-full" style={{ background: PLATFORM_DOT[e.platform] }} aria-hidden />
       {e.when && <span className="shrink-0 text-muted">{time(e.when)}</span>}
@@ -72,43 +72,49 @@ export function CalendarPage() {
 
   return (
     <>
-      <PageHeader title="Calendar" subtitle="Drag a scheduled post to move it. Times are shown in your local time zone." />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1">
-          <Button variant="secondary" aria-label="Previous" onClick={() => setAnchor(shift(view, anchor, -1))}><ChevronLeft className="size-4" /></Button>
-          <Button variant="secondary" onClick={() => setAnchor(new Date())}>Today</Button>
-          <Button variant="secondary" aria-label="Next" onClick={() => setAnchor(shift(view, anchor, 1))}><ChevronRight className="size-4" /></Button>
+      <div className="space-y-5">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Content calendar</p>
+          <h1 className="mt-1.5 text-display-md">{title(view, anchor)}</h1>
+          <p className="mt-1 text-small text-ink-muted">Drag a scheduled post to move it. Times are in your local time zone.</p>
         </div>
-        <h2 className="text-base">{title(view, anchor)}</h2>
-        <div role="radiogroup" aria-label="View" className="ml-auto flex rounded-input bg-surface-2 p-1">
-          {(['month', 'week', 'day'] as const).map((v) => (
-            <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)}
-              className={cn('rounded-[5px] px-3 py-1 text-sm capitalize', view === v ? 'bg-surface font-medium shadow-card' : 'text-muted')}>{v}</button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
+            <Button variant="secondary" aria-label="Previous" onClick={() => setAnchor(shift(view, anchor, -1))}><ChevronLeft className="size-4" /></Button>
+            <Button variant="secondary" onClick={() => setAnchor(new Date())}>Today</Button>
+            <Button variant="secondary" aria-label="Next" onClick={() => setAnchor(shift(view, anchor, 1))}><ChevronRight className="size-4" /></Button>
+          </div>
+          <div role="radiogroup" aria-label="View" className="flex rounded-input border border-line bg-surface p-1 shadow-xs">
+            {(['month', 'week', 'day'] as const).map((v) => (
+              <button key={v} role="radio" aria-checked={view === v} onClick={() => setView(v)}
+                className={cn('rounded-xs px-3 py-1 text-small font-medium capitalize transition-colors', view === v ? 'bg-brand text-brand-on shadow-xs' : 'text-ink-muted hover:text-ink')}>{v}</button>
+            ))}
+          </div>
         </div>
-      </div>
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Platform filter">
-        <button onClick={() => setPlatform('')} aria-pressed={!platform} className={cn('rounded-full border px-3 py-1 text-xs', !platform ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted')}>All platforms</button>
+      </header>
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Platform filter">
+        <button onClick={() => setPlatform('')} aria-pressed={!platform} className={cn('rounded-full border px-3 py-1 text-caption transition-colors', !platform ? 'border-brand/40 bg-brand-soft text-brand-ink' : 'border-line bg-surface text-ink-muted hover:text-ink')}>All platforms</button>
         {ALL_PLATFORMS.map((p) => (
           <button key={p} onClick={() => setPlatform(platform === p ? '' : p)} aria-pressed={platform === p}
-            className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs', platform === p ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted')}>
+            className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-caption transition-colors', platform === p ? 'border-brand/40 bg-brand-soft text-brand-ink' : 'border-line bg-surface text-ink-muted hover:text-ink')}>
             <span className="size-2 rounded-full" style={{ background: PLATFORM_DOT[p] }} aria-hidden />{PLATFORM_LABEL[p]}</button>
         ))}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1fr_260px]">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_270px]">
         <Card className="overflow-hidden">
           {view === 'month' && (
             <>
-              <div className="grid grid-cols-7 border-b border-border text-center text-xs text-muted">
+              <div className="eyebrow grid grid-cols-7 border-b border-line bg-surface-sunken/60 text-center">
                 {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => <div key={d} className="py-2">{d}</div>)}
               </div>
               <div className="grid grid-cols-7">
                 {days.map((d) => (
                   <div key={d.toISOString()} {...allow} onDrop={(ev) => onDrop(ev, d)}
-                    className={cn('min-h-24 space-y-1 border-b border-r border-border p-1.5', d.getMonth() !== anchor.getMonth() && 'bg-bg text-muted')}>
+                    className={cn('min-h-28 space-y-1 border-b border-r border-line p-1.5 transition-colors hover:bg-surface-sunken/40', (d.getDay() === 0 || d.getDay() === 6) && 'bg-surface-sunken/30', d.getMonth() !== anchor.getMonth() && 'bg-surface-sunken/70 text-ink-muted')}>
                     <button onClick={() => { setAnchor(d); setView('day') }} aria-label={`Open ${d.toDateString()}`}
-                      className={cn('grid size-6 place-items-center rounded-full text-xs hover:bg-surface-2', sameDay(d, today) && 'bg-accent text-accent-fg hover:bg-accent')}>{d.getDate()}</button>
+                      className={cn('tabular grid size-6 place-items-center rounded-full text-caption hover:bg-surface-sunken', sameDay(d, today) && 'bg-brand font-semibold text-brand-on hover:bg-brand')}>{d.getDate()}</button>
                     {forDay(d).slice(0, 3).map(chip)}
                     {forDay(d).length > 3 && <p className="px-1 text-xs text-muted">+{forDay(d).length - 3} more</p>}
                   </div>
@@ -143,20 +149,25 @@ export function CalendarPage() {
         </Card>
 
         <aside aria-label="Ready to schedule">
-          <h2 className="mb-2 text-sm">Ready to schedule</h2>
-          <Card className="space-y-2 p-3">
-            {eligible.length === 0 ? <p className="text-sm text-muted">Approved posts appear here. Drag one onto a day. <Link to="/approvals" className="text-accent hover:underline">Open approvals</Link></p> : eligible.map((e) => (
+          <h2 className="mb-2 text-h3">Ready to schedule</h2>
+          <Card className="space-y-2 p-3 max-xl:mb-2">
+            {eligible.length === 0 ? <p className="text-sm text-muted">Approved posts appear here. Drag one onto a day. <Link to="/approvals" className="font-medium text-brand-ink hover:underline">Open approvals</Link></p> : eligible.map((e) => (
               <div key={e.variant.id} draggable onDragStart={(ev) => { ev.dataTransfer.setData('text/variant', e.variant.id); ev.dataTransfer.setData('text/kind', 'queue') }}
-                className="cursor-grab rounded-input border border-border bg-bg p-2 text-sm">
+                className="cursor-grab rounded-lg border border-line bg-surface-sunken/60 p-2.5 text-small transition-[border-color,box-shadow] hover:border-line-strong/60 hover:shadow-sm active:cursor-grabbing">
                 <p className="flex items-center gap-1.5 truncate font-medium"><span className="size-2 rounded-full" style={{ background: PLATFORM_DOT[e.variant.platform] }} aria-hidden />{e.title}</p>
                 <p className="text-xs text-muted">{PLATFORM_LABEL[e.variant.platform]}</p>
               </div>
             ))}
           </Card>
-          <p className="mt-3 text-xs text-muted">Colour edge: grey draft, amber needs review, blue approved or scheduled, green published, red failed.</p>
+          <ul className="mt-4 space-y-1.5 text-caption text-ink-muted" aria-label="Colour key">
+            {[['Draft', 'var(--ink-muted)'], ['Needs review', 'var(--warning)'], ['Approved or scheduled', 'var(--brand)'], ['Published', 'var(--success)'], ['Failed', 'var(--danger)']].map(([l, c]) => (
+              <li key={l} className="flex items-center gap-2"><span className="h-3.5 w-[3px] rounded-full" style={{ background: c }} aria-hidden />{l}</li>
+            ))}
+          </ul>
         </aside>
       </div>
 
+      </div>
       {open && <EntryModal entry={open} onClose={() => setOpen(null)} />}
       {placing && <PlaceModal entry={placing.entry} day={placing.day} onClose={() => setPlacing(null)} />}
     </>

@@ -6,6 +6,7 @@ from app.core.config import get_settings
 from app.integrations.base import (
     AccountInfo,
     AdapterError,
+    MetricsResult,
     PublishRequest,
     PublishResult,
     TokenSet,
@@ -18,6 +19,14 @@ TOKEN = "https://api.x.com/2/oauth2/token"
 ME = "https://api.x.com/2/users/me"
 TWEETS = "https://api.x.com/2/tweets"
 SCOPES = ["tweet.read", "tweet.write", "users.read", "offline.access"]
+X_METRICS = {
+    "impression_count": "impressions",
+    "like_count": "likes",
+    "reply_count": "replies",
+    "retweet_count": "reposts",
+    "quote_count": "quotes",
+    "bookmark_count": "bookmarks",
+}
 
 
 class XAdapter:
@@ -144,3 +153,33 @@ class XAdapter:
             url=f"https://x.com/{account.handle.lstrip('@')}/status/{ids[0]}",
             raw=f"{len(ids)} post(s)",
         )
+
+    def fetch_account_stats(self, account: AccountInfo, token: TokenSet) -> MetricsResult:
+        me = self._me(token)
+        pm = me.get("public_metrics") or {}
+        if "followers_count" not in pm:
+            return MetricsResult(unavailable={"followers": "unsupported"})
+        return MetricsResult(available={"followers": float(pm["followers_count"])})
+
+    def fetch_post_metrics(
+        self, account: AccountInfo, token: TokenSet, post_id: str
+    ) -> MetricsResult:
+        """Metrics of the first post (for a thread, the opening post). Reach and link clicks
+        are not in the public metrics, so they are reported as unsupported."""
+        out = MetricsResult(unavailable={"reach": "unsupported", "link_clicks": "unsupported"})
+        with http() as c:
+            r = c.get(
+                f"{TWEETS}/{post_id}",
+                params={"tweet.fields": "public_metrics"},
+                headers={"Authorization": f"Bearer {token.access_token}"},
+            )
+        if r.status_code == 403:  # the API tier does not allow reading post metrics
+            out.unavailable.update({m: "tier" for m in X_METRICS.values()})
+            return out
+        pm = (check(r, "X metrics").get("data") or {}).get("public_metrics") or {}
+        for api_name, name in X_METRICS.items():
+            if api_name in pm:
+                out.available[name] = float(pm[api_name])
+            else:
+                out.unavailable[name] = "unsupported"
+        return out

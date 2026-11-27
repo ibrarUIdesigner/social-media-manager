@@ -1,20 +1,22 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, Check, Circle, Info, Target } from 'lucide-react'
+import { ArrowRight, Check, Circle, Info, PenLine, Target } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { Tooltip } from '../../components/ui/Tooltip'
-import { Badge, EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
+import { Badge, ErrorState, Skeleton } from '../../components/ui/Feedback'
+import { Button } from '../../components/ui/Button'
 import { cn } from '../../lib/cn'
-import { useAccounts, useCalendar, useFacts, useProfile } from '../../lib/queries'
+import { useAccounts, useCalendar, useFacts, useOverview, usePostRows, useProfile, useSync } from '../../lib/queries'
+import { useToast } from '../../components/ui/Toast'
+import { DayBars, FollowersChart } from '../analytics/charts'
+import { ago, fmtNum, fmtPct, reasonText } from '../analytics/format'
+import { PLATFORM_LABEL } from '../studio/badges'
 import { addDays, startOfWeek } from '../calendar/dates'
 import { useWorkspace } from '../../lib/session'
 
 const NO_ACCOUNT = 'No social account is connected yet. Metrics appear after account connection and the first metrics sync.'
 const NO_LEADS = 'Leads and revenue are recorded in the Leads and Revenue modules, which are not built yet. Nothing is estimated.'
-
-const AUDIENCE = ['Total followers', 'Followers gained this month']
-const REACH = ['Total impressions', 'Total reach', 'Average engagement rate', 'Profile visits', 'Website clicks']
 
 /** Charts from the spec. Each shows an honest empty frame until real data exists. */
 const CHARTS = [
@@ -40,6 +42,10 @@ export function HomePage() {
   const profile = useProfile()
   const facts = useFacts()
   const accounts = useAccounts()
+  const overview = useOverview(30)
+  const top = usePostRows(30, '', 'engagement_rate_impressions')
+  const sync = useSync()
+  const toast = useToast()
   const weeksStart = useMemo(() => addDays(startOfWeek(new Date()), -7 * 7), [])
   const weeksEnd = useMemo(() => addDays(startOfWeek(new Date()), 7), [])
   const posted = useCalendar(weeksStart.toISOString(), weeksEnd.toISOString(), '')
@@ -73,10 +79,23 @@ export function HomePage() {
     return { counts, labels, total: counts.reduce((a, b) => a + b, 0) }
   })()
 
+  const ov = overview.data
+  const kpi = (name: string) => ov?.kpis.find((k) => k.name === name)
+  const liveChart = !ov ? null : chart === 'followers' && ov.followers_series.length > 0
+    ? <FollowersChart series={ov.followers_series} />
+    : chart === 'reach' && ov.posts_series.some((d) => d.impressions !== null || d.reach !== null)
+      ? <DayBars series={ov.posts_series} bars={[{ key: 'impressions', label: 'Impressions', color: 'var(--brand)' }, { key: 'reach', label: 'Reach', color: 'var(--gold)' }]} note="By publish day, from each post's latest metrics. Different measurements, never added together." />
+      : chart === 'engagement' && ov.posts_series.some((d) => d.engagements !== null)
+        ? <DayBars series={ov.posts_series} bars={[{ key: 'engagements', label: 'Engagements', color: 'var(--brand)' }]} note="Sum of the interactions each platform reports, by publish day." />
+        : null
+
   const done = steps.length - remaining.length
   const hour = new Date().getHours()
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
-  const SUPPORT = [...AUDIENCE, ...REACH]
+  const upcoming = (posted.data ?? [])
+    .filter((e) => e.status === 'scheduled' && e.when && new Date(e.when).getTime() >= Date.now())
+    .sort((x, y) => new Date(x.when as string).getTime() - new Date(y.when as string).getTime())
+    .slice(0, 5)
 
   return (
     <div className="space-y-6">
@@ -85,7 +104,15 @@ export function HomePage() {
           <p className="eyebrow">{active.name} · {active.type} workspace</p>
           <h1 className="mt-1.5 text-display-md sm:text-display-lg">{greet}, {user.display_name.split(' ')[0]}</h1>
         </div>
-        <Badge tone="gray"><span className="size-1.5 rounded-full bg-ink-muted/60" aria-hidden />No data synced yet</Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
+          <Badge tone={overview.data?.last_synced ? 'green' : 'gray'}><span className={cn('size-1.5 rounded-full', overview.data?.last_synced ? 'bg-success' : 'bg-ink-muted/60')} aria-hidden />{overview.data?.last_synced ? `Metrics synced ${ago(overview.data.last_synced)}` : 'No data synced yet'}</Badge>
+          <Button variant="secondary" className="h-8" loading={sync.isPending} onClick={() => sync.mutate(undefined, { onSuccess: (r) => (r.errors.length ? toast.error(r.errors[0]) : toast.success(`Synced ${r.accounts_synced} account(s), ${r.posts_synced} post(s)`)), onError: () => toast.error('Sync failed') })}>Sync now</Button>
+          <Link to="/analytics" className="inline-flex items-center gap-1 text-small font-medium text-brand-ink hover:underline">Analytics <ArrowRight className="size-3.5" /></Link>
+        </div>
+          <Link to="/approvals" className="inline-flex h-9 items-center rounded-input border border-line bg-surface px-3.5 text-small font-medium shadow-xs transition-colors hover:border-line-strong/60">Review approvals</Link>
+          <Link to="/studio" className="hairline-top inline-flex h-9 items-center gap-2 rounded-input bg-brand px-3.5 text-small font-medium text-brand-on shadow-sm transition-colors hover:bg-brand-hover"><PenLine className="size-4" aria-hidden />New post</Link>
+        </div>
       </header>
 
       {remaining.length > 0 && (
@@ -135,7 +162,7 @@ export function HomePage() {
         <Card className="overflow-hidden">
           <div className="flex items-center justify-between px-5 pt-4">
             <h2 className="text-h2">Performance</h2>
-            <span className="text-caption text-ink-muted">Last 8 weeks</span>
+            <span className="text-caption text-ink-muted">{chart === 'frequency' ? 'Last 8 weeks' : 'Last 30 days'}</span>
           </div>
           <div role="tablist" aria-label="Charts" className="scroll-thin flex gap-1 overflow-x-auto border-b border-line px-3 pb-2 pt-3">
             {CHARTS.map((c) => (
@@ -150,7 +177,7 @@ export function HomePage() {
             <svg className="absolute inset-5 h-[calc(100%-2.5rem)] w-[calc(100%-2.5rem)] text-line" aria-hidden>
               {[0, 1, 2, 3, 4].map((i) => <line key={i} x1="0" x2="100%" y1={`${i * 25}%`} y2={`${i * 25}%`} stroke="currentColor" strokeDasharray={i === 4 ? undefined : '3 6'} />)}
             </svg>
-            {chart === 'frequency' && weekly.total > 0 ? (
+            {liveChart ? liveChart : chart === 'frequency' && weekly.total > 0 ? (
               <div className="relative flex h-full flex-col justify-end">
                 <div className="flex h-48 items-end gap-3" role="img" aria-label={`Posts published per week, ${weekly.total} in total over 8 weeks`}>
                   {weekly.counts.map((n, i) => (
@@ -170,7 +197,7 @@ export function HomePage() {
                   className="relative grid h-full place-items-center">
                   <div className="max-w-sm rounded-card border border-line bg-surface/95 px-6 py-5 text-center shadow-sm backdrop-blur">
                     <p className="font-semibold">{current.label}: Unavailable</p>
-                    <p className="mt-1.5 text-small text-ink-muted">This chart plots {current.source}. It stays empty until that data exists; nothing is simulated.</p>
+                    <p className="mt-1.5 text-small text-ink-muted">This chart plots {current.source}. It stays empty until that data exists; nothing is simulated.{['followers', 'reach', 'engagement'].includes(chart) && ' Run a sync from the Analytics page once an account is connected and has published.'}</p>
                   </div>
                 </motion.div>
               </AnimatePresence>
@@ -184,11 +211,31 @@ export function HomePage() {
             <p className="mt-0.5 text-caption text-ink-muted">Audience, reach and engagement</p>
           </div>
           <ul className="mt-2 flex-1 divide-y divide-line px-5 pb-2">
-            {SUPPORT.map((l) => (
+            {([
+              ['Total followers', 'followers_total', fmtNum],
+              ['Followers gained (30 days)', 'followers_gained', fmtNum],
+              ['Total impressions', 'impressions_total', fmtNum],
+              ['Total reach', 'reach_total', fmtNum],
+              ['Engagement rate (per impression)', 'engagement_rate_impressions', fmtPct],
+              ['Engagement rate (per reach)', 'engagement_rate_reach', fmtPct],
+            ] as const).map(([label, name, f]) => {
+              const k = kpi(name)
+              return (
+                <li key={name} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="text-small">{label}{k?.coverage && k.value !== null && <span className="block text-caption text-ink-muted">{k.coverage.with} of {k.coverage.total} posts</span>}</span>
+                  {k && k.value !== null ? <span className="tabular font-display text-lg">{f(k.value)}</span> : (
+                    <Tooltip text={k?.reason ?? NO_ACCOUNT}>
+                      <span className="inline-flex items-center gap-1 text-small text-ink-muted">Unavailable <Info className="size-3.5" aria-label={k?.reason ?? NO_ACCOUNT} /></span>
+                    </Tooltip>
+                  )}
+                </li>
+              )
+            })}
+            {['Profile visits', 'Website clicks'].map((l) => (
               <li key={l} className="flex items-center justify-between gap-3 py-2.5">
                 <span className="text-small">{l}</span>
-                <Tooltip text={NO_ACCOUNT}>
-                  <span className="inline-flex items-center gap-1 text-small text-ink-muted">Unavailable <Info className="size-3.5" aria-label={NO_ACCOUNT} /></span>
+                <Tooltip text="Not collected yet. Platforms report these only for some account and post types, so they are not synced into a KPI.">
+                  <span className="inline-flex items-center gap-1 text-small text-ink-muted">Unavailable <Info className="size-3.5" aria-label="Not collected yet" /></span>
                 </Tooltip>
               </li>
             ))}
@@ -207,6 +254,7 @@ export function HomePage() {
             const open = openPlatform === pl.name
             const mine = (accounts.data ?? []).filter((a) => a.platform === pl.key)
             const live = mine.filter((a) => a.status === 'connected').length
+            const stat = overview.data?.platforms.find((x) => x.platform === pl.key)
             const label = !accounts.data ? '...' : live ? `${live} connected` : mine.some((a) => a.status === 'fallback') ? 'Fallback mode' : mine.some((a) => a.status === 'expired') ? 'Needs reconnect' : 'Not connected'
             return (
               <Card key={pl.name} interactive>
@@ -219,13 +267,17 @@ export function HomePage() {
                     </span>
                     <Badge tone={live ? 'green' : label === 'Needs reconnect' ? 'red' : 'gray'}>{label}</Badge>
                   </div>
+                  <dl className="mt-3 grid grid-cols-2 gap-2 text-small">
+                    <div><dt className="eyebrow">Followers</dt><dd className="tabular mt-0.5 font-display text-lg">{stat?.followers != null ? fmtNum(stat.followers) : <span className="font-sans text-small text-ink-muted" title={reasonText('permission')}>Unavailable</span>}</dd></div>
+                    <div><dt className="eyebrow">Posts (30 d)</dt><dd className="tabular mt-0.5 font-display text-lg">{stat ? stat.posts_published : '...'}</dd></div>
+                  </dl>
                   <AnimatePresence initial={false}>
                     {open && (
                       <motion.dl initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }}
                         className="mt-3 space-y-2.5 overflow-hidden border-t border-line pt-3 text-caption">
                         <div><dt className="eyebrow">Reach metric</dt><dd className="mt-0.5 text-small">{pl.reach}</dd></div>
                         <div><dt className="eyebrow">Audience metric</dt><dd className="mt-0.5 text-small">{pl.growth}</dd></div>
-                        <div><dt className="eyebrow">Access note</dt><dd className="mt-0.5 text-small">{pl.note}</dd></div>
+                        <div><dt className="eyebrow">Access note</dt><dd className="mt-0.5 text-small">{stat?.definitions._note ?? pl.note}</dd></div>
                         <Link to="/accounts" className="inline-flex items-center gap-1 text-small font-medium text-brand-ink hover:underline">Manage accounts <ArrowRight className="size-3" /></Link>
                       </motion.dl>
                     )}
@@ -241,19 +293,52 @@ export function HomePage() {
       <section aria-label="Content performance" className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Card>
           <div className="flex items-center justify-between px-5 pt-4"><h2 className="text-h2">Content performance</h2></div>
-          <div className="eyebrow mt-3 hidden grid-cols-5 gap-2 border-y border-line bg-surface-sunken/60 px-5 py-2 sm:grid">
-            <span className="col-span-2">Post</span><span>Platform</span><span>Reach</span><span>Leads</span>
+          <div className="eyebrow mt-3 hidden grid-cols-6 gap-2 border-y border-line bg-surface-sunken/60 px-5 py-2 sm:grid">
+            <span className="col-span-2">Post</span><span>Platform</span><span>Reach</span><span>Engagement</span><span>Leads</span>
           </div>
-          <EmptyState title="No published posts yet"
-            body="Once posts publish through a connected account, they are ranked here by reach, engagement, enquiries and revenue. Missing metrics show as Unavailable."
-            action={<Link to="/brand" className="inline-flex items-center gap-1 font-medium text-brand-ink hover:underline">Set up your brand profile <ArrowRight className="size-4" /></Link>} />
+          {!top.data || top.data.rows.length === 0 ? (
+            <div className="px-6 py-10 text-center">
+              <p className="font-medium">No published posts yet</p>
+              <p className="mx-auto mt-1 max-w-sm text-small text-ink-muted">Once posts publish through a connected account and metrics are synced, they are ranked here. Missing metrics show as Unavailable.</p>
+              <Link to="/approvals" className="mt-3 inline-flex items-center gap-1 font-medium text-brand-ink hover:underline">Review drafts <ArrowRight className="size-4" /></Link>
+            </div>
+          ) : (
+            <ul className="divide-y divide-line">
+              {top.data.rows.slice(0, 5).map((r) => (
+                <li key={r.variant_id} className="grid grid-cols-2 items-center gap-2 px-5 py-3 text-small sm:grid-cols-6">
+                  <span className="col-span-2 truncate font-medium">{r.title}</span>
+                  <span>{PLATFORM_LABEL[r.platform]}</span>
+                  <span className="tabular" title={r.metrics.reach === undefined ? reasonText(r.unavailable.reach) : undefined}>{r.metrics.reach !== undefined ? fmtNum(r.metrics.reach) : <span className="text-ink-muted">Unavailable</span>}</span>
+                  <span className="tabular" title={r.derived.engagements === null ? 'No interaction metrics were returned for this post.' : undefined}>{r.derived.engagements !== null ? fmtNum(r.derived.engagements) : <span className="text-ink-muted">Unavailable</span>}</span>
+                  <span className="text-ink-muted" title="Leads are recorded by the Leads module (not built yet).">Unavailable</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
-        <Card className="flex flex-col justify-between gap-4 p-5">
-          <div>
-            <h2 className="text-h2">Roadmap status</h2>
-            <p className="mt-2 text-small text-ink-muted">Connected accounts, publishing and analytics come next, so this page fills with real numbers as each phase lands.</p>
+        <Card className="flex flex-col">
+          <div className="flex items-center justify-between px-5 pt-4">
+            <h2 className="text-h2">Up next</h2>
+            <Link to="/calendar" className="inline-flex items-center gap-1 text-small font-medium text-brand-ink hover:underline">Calendar <ArrowRight className="size-3.5" /></Link>
           </div>
-          <Link to="/roadmap" className="inline-flex items-center gap-1 font-medium text-brand-ink hover:underline">View roadmap <ArrowRight className="size-4" /></Link>
+          {upcoming.length === 0 ? (
+            <div className="flex flex-1 flex-col items-start justify-center gap-3 p-5">
+              <p className="text-small text-ink-muted">Nothing is scheduled. Write a post and approve it to see it queue up here.</p>
+              <Link to="/studio" className="inline-flex items-center gap-1 font-medium text-brand-ink hover:underline">Open Content Studio <ArrowRight className="size-4" /></Link>
+            </div>
+          ) : (
+            <ul className="mt-2 divide-y divide-line px-5 pb-2">
+              {upcoming.map((e) => (
+                <li key={e.variant_id} className="flex items-center gap-3 py-2.5">
+                  <span className="size-2 shrink-0 rounded-full" style={{ background: `var(--platform-${e.platform})` }} aria-hidden />
+                  <span className="min-w-0 flex-1 truncate text-small">{e.title}</span>
+                  <time className="tabular shrink-0 text-caption text-ink-muted" dateTime={e.when ?? undefined}>
+                    {new Date(e.when as string).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, {new Date(e.when as string).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </section>
     </div>

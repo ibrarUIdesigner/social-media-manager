@@ -310,3 +310,61 @@ class AutomationSetting(Base, Timestamps):
     quiet_start: Mapped[str | None] = mapped_column(String(5), nullable=True)  # "HH:MM"
     quiet_end: Mapped[str | None] = mapped_column(String(5), nullable=True)
     max_retries: Mapped[int] = mapped_column(Integer, default=3)
+
+
+class PostMetricRaw(Base):
+    """Only metrics a platform API actually returned. One row per metric per capture, so
+    history is retained. A missing metric is a MetricGap, never a zero."""
+
+    __tablename__ = "post_metrics_raw"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    post_variant_id: Mapped[str] = mapped_column(ForeignKey("post_variants.id"), index=True)
+    captured_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
+    metric_name: Mapped[str] = mapped_column(String(40))
+    value: Mapped[float] = mapped_column(Float)
+    period: Mapped[str] = mapped_column(String(20), default="lifetime")
+
+
+class AccountStatRaw(Base):
+    __tablename__ = "account_stats_raw"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    social_account_id: Mapped[str] = mapped_column(ForeignKey("social_accounts.id"), index=True)
+    captured_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
+    metric_name: Mapped[str] = mapped_column(String(40))
+    value: Mapped[float] = mapped_column(Float)
+
+
+class MetricGap(Base, Timestamps):
+    """Why a metric is unavailable: permission | tier | unsupported | not_yet_available."""
+
+    __tablename__ = "metric_gaps"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    post_variant_id: Mapped[str | None] = mapped_column(
+        ForeignKey("post_variants.id"), nullable=True, index=True
+    )
+    social_account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("social_accounts.id"), nullable=True, index=True
+    )
+    metric_name: Mapped[str] = mapped_column(String(40))
+    reason: Mapped[str] = mapped_column(String(24))
+    checked_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
+class KpiSnapshot(Base, Timestamps):
+    """Normalized KPIs derived from raw tables, stored per sync for trend history."""
+
+    __tablename__ = "kpi_snapshots"
+    __table_args__ = (UniqueConstraint("workspace_id", "kpi_name", "period_days", "snapshot_date"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    kpi_name: Mapped[str] = mapped_column(String(40))
+    period_days: Mapped[int] = mapped_column(Integer)
+    snapshot_date: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD (UTC)
+    period_start: Mapped[datetime] = mapped_column(UTCDateTime())
+    period_end: Mapped[datetime] = mapped_column(UTCDateTime())
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    formula_version: Mapped[str] = mapped_column(String(10), default="v1")
+    inputs: Mapped[dict] = mapped_column(JSON, default=dict)

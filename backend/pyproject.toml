@@ -9,6 +9,7 @@ ignore = ["B008"]  # Depends() in defaults is the FastAPI idiom
 [tool.ruff.lint.per-file-ignores]
 "alembic/*" = ["E501", "E402", "I"]
 "tests/*" = ["E402", "E501"]
+"app/services/analytics.py" = ["E501"]  # long user-facing formula and reason strings
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

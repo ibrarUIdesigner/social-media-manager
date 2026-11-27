@@ -88,3 +88,18 @@ def verify_node(node_id: str, token: TokenSet) -> None:
             c.get(graph(node_id), params={"fields": "id", "access_token": token.access_token}),
             "Meta account check",
         )
+
+
+def _insight(c, node_id: str, metric: str, token: str) -> tuple[float | None, str | None]:
+    """One insight metric. Returns (value, None) or (None, reason). Requested one at a time
+    so a single deprecated or restricted metric cannot hide the others."""
+    r = c.get(graph(f"{node_id}/insights"), params={"metric": metric, "access_token": token})
+    if r.status_code in (400, 404):
+        return None, "unsupported"  # metric retired or not offered for this post type
+    if r.status_code in (401, 403):
+        return None, "permission"
+    data = check(r, "Meta insights").get("data") or []
+    try:
+        return float(data[0]["values"][0]["value"]), None
+    except (IndexError, KeyError, TypeError, ValueError):
+        return None, "not_yet_available"

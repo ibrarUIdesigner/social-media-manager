@@ -35,13 +35,14 @@ export function VariantEditor({ v, rule, profile }: { v: Variant; rule: Platform
   }
 
   return (
-    <div className="grid gap-5 xl:grid-cols-2">
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={v.status} />
           <ImportanceBadge importance={v.importance} />
         </div>
 
+        <Card className="space-y-4 p-5">
         <Textarea label={rule.thread ? 'Post text (separate thread posts with a line containing ---)' : 'Post text'}
           value={body} onChange={(e) => setBody(e.target.value)} className="min-h-56 font-sans"
           hint={`${rule.label}: ${rule.style}`} />
@@ -52,24 +53,26 @@ export function VariantEditor({ v, rule, profile }: { v: Variant; rule: Platform
         <Input label="Call to action" value={cta} onChange={(e) => setCta(e.target.value)} hint={rule.cta_style} />
         <Textarea label={`Media (${rule.media_required ? 'required' : 'optional'})`} value={media} onChange={(e) => setMedia(e.target.value)}
           className="min-h-16" hint={rule.media_format} />
-        <div className="rounded-card border border-border p-3">
+        </Card>
+        <Card className="p-4">
+          <p className="eyebrow mb-3">Attached media</p>
           <div className="flex flex-wrap items-center gap-3">
             {v.media.map((a) => (
               <div key={a.id} className="relative">
                 <MediaThumb id={a.id} mime={a.mime} alt={a.alt || a.name} className="size-20 rounded-card" />
                 <button aria-label={`Remove ${a.name}`} onClick={() => attach.mutate({ variantId: v.id, mediaIds: v.media.filter((x) => x.id !== a.id).map((x) => x.id) }, { onSuccess: () => toast.success('Media removed'), onError: fail })}
-                  className="absolute -right-2 -top-2 grid size-6 place-items-center rounded-full border border-border bg-surface shadow-card hover:text-danger"><X className="size-3.5" /></button>
+                  className="absolute -right-2 -top-2 grid size-6 place-items-center rounded-full border border-line bg-surface shadow-sm hover:text-danger"><X className="size-3.5" /></button>
               </div>
             ))}
             <Button variant="secondary" icon={<ImagePlus className="size-4" />} onClick={() => setPicker(true)}>{v.media.length ? 'Change media' : 'Attach media'}</Button>
           </div>
           {(v.status === 'approved' || v.status === 'scheduled') && <p className="mt-2 text-xs text-muted">Changing media on an approved or scheduled post sends it back for review.</p>}
-        </div>
+        </Card>
         <MediaPicker key={String(picker)} open={picker} onClose={() => setPicker(false)} selected={v.media.map((a) => a.id)} saving={attach.isPending}
           onSave={(ids) => attach.mutate({ variantId: v.id, mediaIds: ids }, { onSuccess: () => { toast.success('Media updated'); setPicker(false) }, onError: fail })} />
 
         {v.problems.length > 0 && (
-          <ul role="alert" className="space-y-1 rounded-card border border-warning/40 bg-warning/10 p-3 text-sm">
+          <ul role="alert" className="space-y-1 rounded-card border border-warning/40 bg-warning-soft p-3 text-sm text-warning-ink">
             {v.problems.map((p) => <li key={p}>{p}</li>)}
           </ul>
         )}
@@ -96,12 +99,12 @@ export function VariantEditor({ v, rule, profile }: { v: Variant; rule: Platform
         </Card>
       </div>
 
-      <div className="space-y-4">
+      <div className="space-y-4 xl:sticky xl:top-4">
         <PostPreview platform={v.platform} name={profile.display_name || 'Your name'} headline={profile.headline}
           body={body} hashtags={tags} cta={cta} mediaSuggestion={media} />
 
         <Card className="p-4" aria-label="Claim check">
-          <h3 className="mb-2 text-sm">Claim check</h3>
+          <h3 className="eyebrow mb-3">Claim check</h3>
           {v.claims.length === 0 ? (
             <p className="text-muted">No statements about you or your work were made. Nothing needs a fact.</p>
           ) : (
@@ -116,14 +119,14 @@ export function VariantEditor({ v, rule, profile }: { v: Variant; rule: Platform
             </ul>
           )}
           {v.flags.length > 0 && (
-            <ul className="mt-3 space-y-1 border-t border-border pt-3 text-sm text-warning">
+            <ul className="mt-3 space-y-1 border-t border-line pt-3 text-sm text-warning-ink">
               {v.flags.map((f) => <li key={f}>{f}</li>)}
             </ul>
           )}
           {v.claims.some((c) => !c.verified) && (
             <p className="mt-3 text-xs text-muted">If a claim is true, <Link to="/facts" className="text-accent hover:underline">add it as a verified fact</Link>, then regenerate or edit this draft.</p>
           )}
-          <p className="mt-3 border-t border-border pt-3 text-xs text-muted">
+          <p className="mt-3 border-t border-line pt-3 text-xs text-ink-muted">
             Generated by {String(v.ai_metadata.model ?? 'AI')} · prompt {String(v.ai_metadata.prompt_version ?? '')} ·{' '}
             {v.ai_metadata.input_tokens != null ? `${String(v.ai_metadata.input_tokens)} in / ${String(v.ai_metadata.output_tokens)} out tokens` : 'tokens Unavailable'}
           </p>

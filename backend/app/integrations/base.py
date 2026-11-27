@@ -70,6 +70,15 @@ class PublishResult:
     raw: str = ""  # short, non-secret excerpt for the attempt log
 
 
+@dataclass
+class MetricsResult:
+    """`available` holds only values the platform returned (a real 0 is kept as 0).
+    `unavailable` maps a metric to why: permission | tier | unsupported | not_yet_available."""
+
+    available: dict[str, float] = field(default_factory=dict)
+    unavailable: dict[str, str] = field(default_factory=dict)
+
+
 class PlatformAdapter(Protocol):
     platform: str
     label: str
@@ -87,6 +96,10 @@ class PlatformAdapter(Protocol):
     def publish(
         self, account: AccountInfo, token: TokenSet, req: PublishRequest
     ) -> PublishResult: ...
+    def fetch_account_stats(self, account: AccountInfo, token: TokenSet) -> MetricsResult: ...
+    def fetch_post_metrics(
+        self, account: AccountInfo, token: TokenSet, post_id: str
+    ) -> MetricsResult: ...
 
 
 # Tests replace this to serve recorded fixtures through httpx.MockTransport.
