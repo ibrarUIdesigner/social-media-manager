@@ -1,10 +1,39 @@
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    TypeDecorator,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db import Base
+
+
+class UTCDateTime(TypeDecorator):
+    """Timezone-aware UTC datetimes on every backend. SQLite drops tzinfo on read, which made
+    the API emit times without a UTC marker that browsers then parsed as local time."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None and value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value
 
 
 def _id() -> str:
@@ -16,10 +45,8 @@ def _now() -> datetime:
 
 
 class Timestamps:
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=_now, onupdate=_now
-    )
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, onupdate=_now)
 
 
 class User(Base, Timestamps):
@@ -36,8 +63,8 @@ class RefreshToken(Base, Timestamps):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class PasswordResetToken(Base, Timestamps):
@@ -45,8 +72,8 @@ class PasswordResetToken(Base, Timestamps):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class Workspace(Base, Timestamps):
@@ -84,7 +111,7 @@ class VerifiedFact(Base, Timestamps):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
     statement: Mapped[str] = mapped_column(Text)
     source_note: Mapped[str] = mapped_column(Text, default="")
-    verified_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    verified_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
@@ -115,9 +142,9 @@ class SocialAccount(Base, Timestamps):
     status: Mapped[str] = mapped_column(String(16), default="connected")
     status_detail: Mapped[str] = mapped_column(Text, default="")
     capabilities: Mapped[dict] = mapped_column(JSON, default=dict)
-    next_allowed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    connected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_allowed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    connected_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 class AccountToken(Base, Timestamps):
@@ -126,7 +153,7 @@ class AccountToken(Base, Timestamps):
     social_account_id: Mapped[str] = mapped_column(ForeignKey("social_accounts.id"), unique=True)
     access_token_enc: Mapped[str] = mapped_column(Text)
     refresh_token_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
-    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     scopes: Mapped[list] = mapped_column(JSON, default=list)
 
 
@@ -138,5 +165,69 @@ class OAuthState(Base, Timestamps):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"))
     platform: Mapped[str] = mapped_column(String(16))
     code_verifier_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class ContentItem(Base, Timestamps):
+    """One master idea; each platform version is a PostVariant."""
+
+    __tablename__ = "content_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    title: Mapped[str] = mapped_column(String(200))
+    pillar: Mapped[str] = mapped_column(String(120), default="")
+    target_audience: Mapped[str] = mapped_column(Text, default="")
+    brief: Mapped[str] = mapped_column(Text, default="")  # topic, or source text when repurposing
+    mode: Mapped[str] = mapped_column(String(12), default="generate")  # generate | repurpose
+    importance: Mapped[str] = mapped_column(String(12), default="routine")
+    created_by: Mapped[str] = mapped_column(String(8), default="ai")  # user | ai
+    campaign_id: Mapped[str | None] = mapped_column(
+        String(36), nullable=True
+    )  # FK in campaigns phase
+    variants: Mapped[list["PostVariant"]] = relationship(
+        back_populates="item", cascade="all, delete-orphan", order_by="PostVariant.created_at"
+    )
+
+
+class PostVariant(Base, Timestamps):
+    __tablename__ = "post_variants"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    content_item_id: Mapped[str] = mapped_column(ForeignKey("content_items.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    platform: Mapped[str] = mapped_column(String(16))
+    social_account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("social_accounts.id"), nullable=True
+    )
+    body: Mapped[str] = mapped_column(Text, default="")  # X threads: posts separated by a --- line
+    hashtags: Mapped[list] = mapped_column(JSON, default=list)
+    cta: Mapped[str] = mapped_column(Text, default="")
+    media_suggestion: Mapped[str] = mapped_column(Text, default="")
+    # draft | needs_review | approved | scheduled | publishing | published | failed | cancelled
+    status: Mapped[str] = mapped_column(String(16), default="draft")
+    importance: Mapped[str] = mapped_column(String(12), default="routine")
+    requires_approval: Mapped[bool] = mapped_column(Boolean, default=True)
+    claims: Mapped[list] = mapped_column(JSON, default=list)  # [{text, fact_id|null, verified}]
+    claims_verified: Mapped[bool] = mapped_column(Boolean, default=True)
+    flags: Mapped[list] = mapped_column(JSON, default=list)  # human-readable review reasons
+    scheduled_for: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    ai_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
+    idempotency_key: Mapped[str] = mapped_column(String(36), unique=True, default=_id)
+    item: Mapped[ContentItem] = relationship(back_populates="variants")
+
+
+class AIUsage(Base, Timestamps):
+    """Every AI call: tokens always, cost only when prices are configured (never guessed)."""
+
+    __tablename__ = "ai_usage"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    feature: Mapped[str] = mapped_column(String(40))
+    provider: Mapped[str] = mapped_column(String(20))
+    model: Mapped[str] = mapped_column(String(60))
+    prompt_version: Mapped[str] = mapped_column(String(30), default="")
+    input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ok: Mapped[bool] = mapped_column(Boolean, default=True)

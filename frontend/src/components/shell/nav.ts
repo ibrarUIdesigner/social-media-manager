@@ -1,9 +1,11 @@
-import { Activity, BadgeCheck, Home, Map, Palette, Plug, Sparkles, type LucideIcon } from 'lucide-react'
+import { Activity, BadgeCheck, FileText, Home, Map, Palette, PenLine, Plug, Sparkles, type LucideIcon } from 'lucide-react'
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; keywords: string }
 
 export const NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: Home, keywords: 'home overview kpi analytics performance' },
+  { to: '/studio', label: 'Content Studio', icon: PenLine, keywords: 'write generate post repurpose linkedin x facebook instagram caption hashtags' },
+  { to: '/drafts', label: 'Drafts', icon: FileText, keywords: 'content posts review saved' },
   { to: '/accounts', label: 'Accounts', icon: Plug, keywords: 'connect linkedin x facebook instagram oauth social' },
   { to: '/brand', label: 'Brand profile', icon: Palette, keywords: 'identity tone pillars services audience' },
   { to: '/facts', label: 'Verified facts', icon: BadgeCheck, keywords: 'claims truth evidence' },

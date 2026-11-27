@@ -62,7 +62,30 @@ Update this file at the end of every work session. Newest delivery report goes a
 **UNTESTED LIVE:** all four adapters. Endpoint URLs, scopes and response shapes follow the platforms' public docs as recalled and are exercised only against fixtures; confirm each with real credentials before relying on them. Meta Graph version is configurable (`META_GRAPH_VERSION`).
 **Known limitations:** no publish/metrics/comments yet; health checks run on demand only; Meta tokens (about 60 days) cannot be renewed silently, the user reconnects; LinkedIn refresh tokens only for approved partners; X API tier is detected as "unknown".
 
-## Phase 3 — Publishing (LinkedIn, X)
+## Phase 3 (spec order) — AI Content Studio
+- [x] Brand context in every generation (profile, pillars, active verified facts with ids)
+- [x] Platform rules (limits, hashtags, CTA, media, thread support) and non-destructive validation
+- [x] Generation: one topic to N platform-specific drafts, strict JSON parsing, nothing saved on bad output
+- [x] Repurposing mode (source text adapted natively per platform)
+- [x] Claim check against verified facts (fact ids validated server-side; hallucinated ids are unverified)
+- [x] Three-tier classification (routine / important / sensitive), banned topics, unbacked figures, duplicate protection
+- [x] Draft management: list/filter, edit (re-runs checks, never auto-approves), regenerate, delete, copy for manual posting
+- [x] AI usage tracking (tokens always; cost only if prices configured)
+- [x] Studio, Drafts and per-platform preview UI
+- [ ] Live test against the real Claude model (needs ANTHROPIC_API_KEY) - untested live
+- [ ] Media attachment (media library, next phase), approval actions and scheduling (Media and publishing phase)
+- [ ] Content ideas feed (RSS/HN/Reddit) and daily planning (automation phase)
+
+### Phase 3 delivery report
+**Completed:** Content Studio backend and UI as listed above.
+**Files:** `backend/app/ai/{platforms,generation}.py`, `backend/app/services/studio.py`, `backend/app/api/studio.py`, `backend/app/schemas/studio.py`, `backend/alembic/versions/0003_*`, `backend/tests/test_studio.py`, `frontend/src/features/studio/**`, `frontend/src/features/playground/UsageCard.tsx`.
+**DB:** migration 0003 (content_items, post_variants, ai_usage); reversible, verified. Also `UTCDateTime` column type so API times are always UTC-marked.
+**Tests:** 23 new backend tests with a scripted fake AI provider (48 total pass): prompt carries brand context and only active facts, per-platform limits and thread parts, claim verification and hallucinated fact ids, unbacked figures, banned topics, edit re-classification, deactivated fact, AI unavailable and malformed output (nothing saved, usage logged), missing platform, repurpose prompt, duplicate flag, regenerate, usage and cost-unavailable, filters, isolation, delete guard, UTC timestamps. Browser check of Drafts and Studio with a draft set seeded through the real service using the fake provider.
+**Bugs fixed during verification:** session refresh was skipped for `/auth/me`, sending users to login after the 30-minute access token expired; naive SQLite datetimes made times show hours off in the browser.
+**UNTESTED LIVE:** the Claude call and the real model's JSON compliance. The parser rejects bad output instead of guessing; prompt wording may need tuning against real responses.
+**Known limitations:** claim detection relies on the model listing its claims plus heuristics (figures, promo and sensitive wording); a claim phrased without numbers or keywords and not listed by the model can slip past, so the approval rules remain the safety net. Edited text keeps the original claim list. Instagram drafts always show "needs media" until the media library exists. Platform character limits are the documented standard values; verify against current docs. Cost needs `AI_PRICE_INPUT_PER_MTOK` / `AI_PRICE_OUTPUT_PER_MTOK`.
+
+## Phase 3 (old plan) — Publishing (LinkedIn, X)
 - [ ] Decide X API tier (paid vs fallback)
 - [ ] Apply for LinkedIn product access
 - [ ] PlatformAdapter interface

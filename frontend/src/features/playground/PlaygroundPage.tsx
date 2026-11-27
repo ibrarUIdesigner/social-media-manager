@@ -7,6 +7,7 @@ import { Card, PageHeader } from '../../components/ui/Card'
 import { Textarea } from '../../components/ui/Field'
 import { ApiError } from '../../lib/api'
 import { useAiTest } from '../../lib/queries'
+import { UsageCard } from './UsageCard'
 import { useWorkspace } from '../../lib/session'
 
 const PRESETS = [
@@ -66,6 +67,7 @@ export function PlaygroundPage() {
           )}
         </Card>
       </div>
+      <UsageCard />
     </>
   )
 }

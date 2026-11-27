@@ -5,6 +5,8 @@ import { AccountsPage } from './features/accounts/AccountsPage'
 import { ActivityPage } from './features/activity/ActivityPage'
 import { ForgotPage, LoginPage, RegisterPage, ResetPage } from './features/auth/AuthPages'
 import { BrandPage } from './features/brand/BrandPage'
+import { DraftsPage } from './features/studio/DraftsPage'
+import { StudioPage } from './features/studio/StudioPage'
 import { FactsPage } from './features/facts/FactsPage'
 import { HomePage } from './features/home/HomePage'
 import { PlaygroundPage } from './features/playground/PlaygroundPage'
@@ -30,6 +32,8 @@ function Authed() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
+          <Route path="studio" element={<StudioPage />} />
+          <Route path="drafts" element={<DraftsPage />} />
           <Route path="accounts" element={<AccountsPage />} />
           <Route path="brand" element={<BrandPage />} />
           <Route path="facts" element={<FactsPage />} />

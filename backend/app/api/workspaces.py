@@ -144,13 +144,23 @@ def list_audit(ws: Workspace = Depends(current_workspace), db: Session = Depends
 
 @router.post("/ai/test", response_model=AITestOut, tags=["ai"])
 def ai_test(
-    body: AITestIn, ws: Workspace = Depends(current_workspace), db: Session = Depends(get_db)
+    body: AITestIn,
+    ws: Workspace = Depends(current_workspace),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
 ):
+    from app.services.studio import record_usage
+
     system, n_facts = build_system_prompt(db, ws.id)
+    provider = None
     try:
-        res = get_ai_provider().generate(system, body.prompt)
+        provider = get_ai_provider()
+        res = provider.generate(system, body.prompt)
     except AIUnavailable as exc:
+        if provider is not None:
+            record_usage(db, user, ws, "playground", provider, None)
         raise HTTPException(503, str(exc)) from exc
+    record_usage(db, user, ws, "playground", provider, res)
     return AITestOut(
         text=res.text,
         model=res.model,

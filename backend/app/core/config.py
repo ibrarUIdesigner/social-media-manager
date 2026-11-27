@@ -12,6 +12,11 @@ class Settings(BaseSettings):
         env_file=BASE_DIR / ".env", extra="ignore", validate_default=True
     )
 
+    @field_validator("ai_price_input_per_mtok", "ai_price_output_per_mtok", mode="before")
+    @classmethod
+    def _blank_price_is_unset(cls, v):
+        return 0 if isinstance(v, str) and not v.strip() else v
+
     @field_validator("database_url")
     @classmethod
     def _absolute_sqlite(cls, v: str) -> str:
@@ -41,6 +46,9 @@ class Settings(BaseSettings):
     meta_app_id: str = ""
     meta_app_secret: str = ""
     meta_graph_version: str = "v21.0"
+    # Optional USD prices per million tokens. Unset (0) means cost is shown as Unavailable.
+    ai_price_input_per_mtok: float = 0
+    ai_price_output_per_mtok: float = 0
 
 
 @lru_cache

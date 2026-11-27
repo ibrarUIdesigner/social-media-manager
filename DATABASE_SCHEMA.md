@@ -17,8 +17,9 @@ PostgreSQL. All tables have `id` (UUID, PK), `created_at`, `updated_at`. Workspa
 
 ## Content
 **content_ideas**: workspace_id, source_type, source_url, title, summary, fetched_at, score, status (`new`|`used`|`dismissed`)
-**content_items**: workspace_id, title, pillar, source_idea_id (nullable), campaign_id (nullable), importance (`routine`|`important`), created_by (`user`|`ai`)
-**post_variants**: content_item_id, social_account_id, body, hashtags (jsonb), status (`draft`|`needs_review`|`approved`|`scheduled`|`publishing`|`published`|`failed`|`cancelled`), scheduled_for, claims (jsonb), claims_verified (bool), requires_approval (bool), platform_post_id (nullable), published_at, idempotency_key (unique)
+**ai_usage**: workspace_id, user_id, feature, provider, model, prompt_version, input_tokens, output_tokens, cost_usd (null unless prices configured), ok
+**content_items**: workspace_id, title, pillar, source_idea_id (nullable), campaign_id (nullable), brief, mode (`generate`|`repurpose`), target_audience, importance (`routine`|`important`|`sensitive`), created_by (`user`|`ai`)
+**post_variants**: content_item_id, social_account_id, body, hashtags (jsonb), status (`draft`|`needs_review`|`approved`|`scheduled`|`publishing`|`published`|`failed`|`cancelled`), scheduled_for, cta, media_suggestion, importance, flags (jsonb review reasons), ai_metadata (jsonb: provider, model, prompt_version, tokens), claims (jsonb: text, fact_id, verified), claims_verified (bool), requires_approval (bool), platform_post_id (nullable), published_at, idempotency_key (unique)
 **variant_media**: post_variant_id, media_id, position
 **media_assets**: workspace_id, storage_key, mime_type, size_bytes, width, height, alt_text, tags (jsonb)
 **approvals**: post_variant_id, requested_at, decided_by, decision (`approved`|`rejected`|`changes_requested`), comment, decided_at

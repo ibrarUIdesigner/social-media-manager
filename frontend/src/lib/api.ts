@@ -41,7 +41,9 @@ async function raw(method: string, path: string, body?: unknown): Promise<Respon
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res = await raw(method, path, body)
-  if (res.status === 401 && !path.startsWith('/auth/')) {
+  // Retry once after refreshing the session. /auth/me must be included (it is how an
+  // expired access token is detected on page load); login/refresh/logout must not loop.
+  if (res.status === 401 && (!path.startsWith('/auth/') || path === '/auth/me')) {
     const r = await raw('POST', '/auth/refresh')
     if (r.ok) res = await raw(method, path, body)
   }
@@ -77,3 +79,31 @@ export interface SocialAccount {
 }
 export interface PlatformInfo { platform: Platform; label: string; configured: boolean; env_vars: string[] }
 export interface PlatformsResponse { platforms: PlatformInfo[]; encryption_ready: boolean }
+
+export type Importance = 'routine' | 'important' | 'sensitive'
+export type VariantStatus = 'draft' | 'needs_review' | 'approved' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled'
+export interface Claim { text: string; fact_id: string | null; fact_statement: string | null; verified: boolean }
+export interface Variant {
+  id: string; platform: Platform; body: string; hashtags: string[]; cta: string; media_suggestion: string
+  status: VariantStatus; importance: Importance; requires_approval: boolean
+  claims: Claim[]; claims_verified: boolean; flags: string[]; problems: string[]
+  ai_metadata: Record<string, unknown>; scheduled_for: string | null; updated_at: string
+}
+export interface ContentItem {
+  id: string; title: string; pillar: string; target_audience: string; brief: string
+  mode: 'generate' | 'repurpose'; importance: Importance; created_at: string
+  variants: Variant[]; missing_platforms: Platform[]
+}
+export interface PlatformRule {
+  label: string; max_chars: number; thread: boolean; max_hashtags: number; ideal_hashtags: string
+  media_required: boolean; style: string; cta_style: string; media_format: string; ideal_length: string
+}
+export interface GenerateRequest {
+  mode: 'generate' | 'repurpose'; brief: string; pillar: string; audience: string
+  platforms: Platform[]; instruction: string
+}
+export interface AIUsage {
+  calls: number; failed_calls: number; input_tokens: number; output_tokens: number
+  cost_usd: number | null; cost_note: string
+  by_feature: { feature: string; calls: number; input_tokens: number; output_tokens: number }[]
+}

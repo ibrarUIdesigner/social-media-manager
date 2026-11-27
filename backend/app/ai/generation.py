@@ -1,0 +1,163 @@
+"""Prompt building and strict parsing for platform-specific content generation."""
+
+import json
+import re
+from dataclasses import dataclass, field
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.ai.context import build_system_prompt
+from app.ai.platforms import RULES
+from app.models import VerifiedFact
+
+PROMPT_VERSION = "studio-v1"
+
+
+class GenerationError(Exception):
+    """AI output could not be used. Message is safe to show the user."""
+
+
+@dataclass
+class RawVariant:
+    platform: str
+    text: str
+    hashtags: list[str] = field(default_factory=list)
+    cta: str = ""
+    media_suggestion: str = ""
+    claims: list[dict] = field(default_factory=list)  # {text, fact}
+
+
+@dataclass
+class Generated:
+    title: str
+    variants: dict[str, RawVariant]
+    missing: list[str]
+
+
+def fact_refs(db: Session, workspace_id: str) -> dict[str, VerifiedFact]:
+    facts = db.scalars(
+        select(VerifiedFact)
+        .where(VerifiedFact.workspace_id == workspace_id, VerifiedFact.is_active.is_(True))
+        .order_by(VerifiedFact.created_at)
+    )
+    return {f"F{i}": f for i, f in enumerate(facts, 1)}
+
+
+def build_prompts(
+    db: Session,
+    workspace_id: str,
+    *,
+    mode: str,
+    brief: str,
+    pillar: str,
+    audience: str,
+    platforms: list[str],
+    instruction: str = "",
+) -> tuple[str, str, dict[str, VerifiedFact]]:
+    system, _ = build_system_prompt(db, workspace_id)
+    refs = fact_refs(db, workspace_id)
+    system += "\n\nFACT REFERENCES (cite these ids in claims):\n"
+    system += "\n".join(f"[{k}] {f.statement}" for k, f in refs.items()) or "(no verified facts)"
+    system += (
+        "\n\nHARD RULES: Never invent client results, project metrics, testimonials, personal "
+        "experiences, certifications, achievements, prices or numbers about the brand. Any "
+        "statement of fact about the brand or its work must be listed in `claims` with the "
+        "fact id that supports it; if no fact supports it, do not write it. General educational "
+        "knowledge (how a technology works, a how-to) is not a brand claim."
+    )
+    rules = "\n".join(
+        f"- {p} ({RULES[p]['label']}): max {RULES[p]['max_chars']} chars"
+        f"{' per post' if RULES[p]['thread'] else ''}; style: {RULES[p]['style']} "
+        f"CTA: {RULES[p]['cta_style']} Hashtags: {RULES[p]['ideal_hashtags']}. "
+        f"Media: {RULES[p]['media_format']}"
+        for p in platforms
+    )
+    task = (
+        "Adapt the SOURCE below into native content for each platform. Do not just shorten it."
+        if mode == "repurpose"
+        else "Write original content about the TOPIC below, natively for each platform."
+    )
+    user = f"""{task}
+{"TOPIC" if mode != "repurpose" else "SOURCE"}:
+\"\"\"
+{brief}
+\"\"\"
+Content pillar: {pillar or "(none)"}
+Target audience: {audience or "(use the brand audience)"}
+Extra instruction: {instruction or "(none)"}
+
+Platforms and rules (each version must differ in structure, length and tone):
+{rules}
+
+Return ONLY a JSON object, no prose, in this shape:
+{{"title": "short internal title",
+  "variants": [{{"platform": "<one of: {", ".join(platforms)}>",
+    "text": "the post body (X threads: posts separated by a line containing only ---)",
+    "hashtags": ["without the # sign"],
+    "cta": "the call to action used, or empty",
+    "media_suggestion": "what image/carousel/video to attach, or empty",
+    "claims": [{{"text": "factual statement about the brand", "fact": "F1 or null"}}]}}]}}
+Include exactly one variant per requested platform."""
+    return system, user, refs
+
+
+def _extract_json(raw: str) -> dict:
+    raw = raw.strip()
+    raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.MULTILINE).strip()
+    start, end = raw.find("{"), raw.rfind("}")
+    if start < 0 or end <= start:
+        raise GenerationError("The AI did not return structured content. Try again.")
+    try:
+        data = json.loads(raw[start : end + 1])
+    except json.JSONDecodeError as exc:
+        raise GenerationError("The AI returned malformed content. Try again.") from exc
+    if not isinstance(data, dict):
+        raise GenerationError("The AI returned an unexpected shape. Try again.")
+    return data
+
+
+def _clean_tags(tags: object) -> list[str]:
+    if not isinstance(tags, list):
+        return []
+    out: list[str] = []
+    for t in tags:
+        v = re.sub(r"[^\w]", "", str(t).lstrip("#"))
+        if v and v.lower() not in {x.lower() for x in out}:
+            out.append(v)
+    return out
+
+
+def parse(raw: str, platforms: list[str]) -> Generated:
+    data = _extract_json(raw)
+    items = data.get("variants")
+    if not isinstance(items, list):
+        raise GenerationError("The AI response had no variants. Try again.")
+    found: dict[str, RawVariant] = {}
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        p = str(it.get("platform", "")).lower()
+        text = str(it.get("text", "")).strip()
+        if p not in platforms or p in found or not text:
+            continue
+        claims = []
+        for c in it.get("claims") or []:
+            if isinstance(c, dict) and str(c.get("text", "")).strip():
+                fact = c.get("fact")
+                claims.append({"text": str(c["text"]).strip(), "fact": str(fact) if fact else None})
+        found[p] = RawVariant(
+            platform=p,
+            text=text,
+            hashtags=_clean_tags(it.get("hashtags")),
+            cta=str(it.get("cta") or "").strip(),
+            media_suggestion=str(it.get("media_suggestion") or "").strip(),
+            claims=claims,
+        )
+    if not found:
+        raise GenerationError("The AI returned no usable drafts. Try again.")
+    return Generated(
+        title=str(data.get("title") or "Untitled").strip()[:200],
+        variants=found,
+        missing=[p for p in platforms if p not in found],
+    )
