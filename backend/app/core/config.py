@@ -49,6 +49,14 @@ class Settings(BaseSettings):
     # Optional USD prices per million tokens. Unset (0) means cost is shown as Unavailable.
     ai_price_input_per_mtok: float = 0
     ai_price_output_per_mtok: float = 0
+    # Publishing / media
+    scheduler_enabled: bool = True
+    scheduler_interval_seconds: int = 30
+    stuck_publishing_minutes: int = 10
+    media_dir: str = ""  # defaults to backend/storage
+    # Instagram needs publicly reachable media URLs. Set to your public backend origin
+    # (for example an HTTPS tunnel). Blank means Instagram publishing is unavailable.
+    public_media_base_url: str = ""
 
 
 @lru_cache

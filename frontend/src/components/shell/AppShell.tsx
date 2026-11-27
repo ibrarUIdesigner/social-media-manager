@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Compass, LogOut, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, PauseCircle, Search, Sun } from 'lucide-react'
+import { Compass, LogOut, MoreHorizontal, Moon, PanelLeftClose, PanelLeftOpen, PauseCircle, PlayCircle, Search, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { cn } from '../../lib/cn'
+import { useAutomation } from '../../lib/queries'
 import { useWorkspace } from '../../lib/session'
 import { useTheme } from '../../lib/theme'
 import { Modal } from '../ui/Modal'
@@ -37,7 +38,11 @@ export function AppShell() {
   }
   const doLogout = async () => { await logout(); nav('/login') }
   const ThemeIcon = resolved === 'dark' ? Sun : Moon
-  const mobileTabs = NAV.slice(0, 4)
+  const MOBILE = ['/', '/studio', '/approvals', '/calendar']
+  const mobileTabs = NAV.filter((n) => MOBILE.includes(n.to))
+  const moreItems = NAV.filter((n) => !MOBILE.includes(n.to))
+  const automation = useAutomation()
+  const paused = automation.data?.workspace.is_paused
 
   return (
     <div className="flex h-full">
@@ -81,10 +86,11 @@ export function AppShell() {
             <span className="hidden flex-1 text-left sm:inline">Search or jump to...</span>
             <kbd className="hidden rounded border border-border px-1.5 text-xs sm:inline">{isMac ? '⌘' : 'Ctrl'} K</kbd>
           </button>
-          <Tooltip text="Nothing publishes yet. Publishing and automation controls arrive in Phase 3; everything starts paused.">
-            <span tabIndex={0} className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-muted">
-              <PauseCircle className="size-3.5" aria-hidden /> Paused
-            </span>
+          <Tooltip text={paused === undefined ? 'Loading publishing status' : paused ? 'Publishing is paused. Scheduled posts are held, not lost. Click to manage.' : 'Publishing is running. Click to manage.'}>
+            <Link to="/publishing" className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${paused === false ? 'bg-success/15 text-success' : paused ? 'bg-warning/15 text-warning' : 'bg-surface-2 text-muted'}`}>
+              {paused === false ? <PlayCircle className="size-3.5" aria-hidden /> : <PauseCircle className="size-3.5" aria-hidden />}
+              {paused === undefined ? '...' : paused ? 'Paused' : 'Running'}
+            </Link>
           </Tooltip>
           <button onClick={() => setPref(resolved === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${resolved === 'dark' ? 'light' : 'dark'} theme`}
             className="grid size-9 place-items-center rounded-input text-muted hover:bg-surface-2 hover:text-text">
@@ -125,7 +131,7 @@ export function AppShell() {
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
       <Modal open={more} onClose={() => setMore(false)} title="More">
         <div className="space-y-1">
-          {NAV.slice(4).map((n) => (
+          {moreItems.map((n) => (
             <button key={n.to} onClick={() => { setMore(false); nav(n.to) }} className="flex h-11 w-full items-center gap-3 rounded-input px-2 hover:bg-surface-2">
               <n.icon className="size-4 text-muted" aria-hidden />{n.label}
             </button>

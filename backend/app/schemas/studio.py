@@ -29,6 +29,13 @@ class VariantOut(BaseModel):
     ai_metadata: dict
     scheduled_for: datetime | None
     updated_at: datetime
+    media: list[dict] = []
+    social_account_id: str | None = None
+    platform_post_id: str | None = None
+    published_at: datetime | None = None
+    next_attempt_at: datetime | None = None
+    last_error: str = ""
+    attempt_count: int = 0
 
 
 class ContentItemOut(BaseModel):

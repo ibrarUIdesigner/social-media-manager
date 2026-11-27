@@ -52,15 +52,16 @@ export function Modal({ open, onClose, title, children }: {
   )
 }
 
-export function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onClose }: {
+export function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onClose, tone = 'danger' }: {
   open: boolean; title: string; body: string; confirmLabel: string; onConfirm: () => void; onClose: () => void
+  tone?: 'danger' | 'primary'
 }) {
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <p className="mb-5 text-muted">{body}</p>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button variant="danger" onClick={() => { onConfirm(); onClose() }}>{confirmLabel}</Button>
+        <Button variant={tone} onClick={() => { onConfirm(); onClose() }}>{confirmLabel}</Button>
       </div>
     </Modal>
   )

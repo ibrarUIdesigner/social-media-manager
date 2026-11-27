@@ -3,11 +3,20 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
 from app.core.config import get_settings
-from app.integrations.base import AccountInfo, AdapterError, TokenSet, check, http
+from app.integrations.base import (
+    AccountInfo,
+    AdapterError,
+    PublishRequest,
+    PublishResult,
+    TokenSet,
+    check,
+    http,
+)
 
 AUTH = "https://x.com/i/oauth2/authorize"
 TOKEN = "https://api.x.com/2/oauth2/token"
 ME = "https://api.x.com/2/users/me"
+TWEETS = "https://api.x.com/2/tweets"
 SCOPES = ["tweet.read", "tweet.write", "users.read", "offline.access"]
 
 
@@ -102,3 +111,36 @@ class XAdapter:
 
     def verify(self, account: AccountInfo, token: TokenSet) -> None:
         self._me(token)
+
+    def publish(self, account: AccountInfo, token: TokenSet, req: PublishRequest) -> PublishResult:
+        """Single post or thread. Posts already published (resume_ids) are never re-posted."""
+        if req.media:
+            raise AdapterError("Image upload to X is not supported yet.", permanent=True)
+        parts = [p.strip() for p in req.text.split("\n---\n") if p.strip()]
+        ids = list(req.resume_ids)
+        headers = {"Authorization": f"Bearer {token.access_token}"}
+        with http() as c:
+            for part in parts[len(ids) :]:
+                payload: dict = {"text": part}
+                if ids:
+                    payload["reply"] = {"in_reply_to_tweet_id": ids[-1]}
+                try:
+                    data = check(c.post(TWEETS, headers=headers, json=payload), "X publish")
+                    new_id = str(data["data"]["id"])
+                except AdapterError as exc:
+                    exc.progress = list(ids)
+                    raise
+                except (KeyError, TypeError) as exc:
+                    raise AdapterError(
+                        "X publish returned an unexpected response",
+                        permanent=True,
+                        progress=list(ids),
+                    ) from exc
+                ids.append(new_id)
+        if not ids:
+            raise AdapterError("Nothing to publish", permanent=True)
+        return PublishResult(
+            ids=ids,
+            url=f"https://x.com/{account.handle.lstrip('@')}/status/{ids[0]}",
+            raw=f"{len(ids)} post(s)",
+        )

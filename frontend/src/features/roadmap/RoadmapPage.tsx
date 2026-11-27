@@ -8,12 +8,13 @@ type Status = 'Built' | 'Next' | 'Planned'
 const PHASES: { name: string; status: Status; items: string[] }[] = [
   { name: 'Phase 0 · Setup', status: 'Built', items: ['Repo layout, env templates, lint config', 'Health check endpoint', 'Docker Compose and CI skeleton still to do'] },
   { name: 'Phase 1 · Foundation', status: 'Built', items: ['Auth with refresh rotation, CSRF, password reset', 'Personal and agency workspaces with isolation', 'Brand profile and verified facts', 'Audit log, AI provider abstraction and context builder', 'Light/dark theme and app shell'] },
-  { name: 'Phase 2 · Content Studio', status: 'Next', items: ['Ideas ingestion (RSS, Hacker News, Reddit)', 'Platform-specific generation with claim check', 'Media library, calendar, approvals'] },
-  { name: 'Phase 3 · Publishing (LinkedIn, X)', status: 'Planned', items: ['Adapters, OAuth, encrypted tokens', 'Scheduler with idempotency and retries', 'Automation settings and pause/resume'] },
-  { name: 'Phase 4 · Meta', status: 'Planned', items: ['Facebook Page and Instagram adapters'] },
-  { name: 'Phase 5 · Analytics', status: 'Planned', items: ['Raw platform metrics and business KPIs', 'Best-time suggestions from real data'] },
-  { name: 'Phase 6 · Growth', status: 'Planned', items: ['Inbox, leads, campaigns, revenue', 'AI Marketing Strategist and email reports'] },
-  { name: 'Phase 7 · Hardening', status: 'Planned', items: ['Security review, accessibility, backups, deployment'] },
+  { name: 'Phase 2 · Social integrations', status: 'Built', items: ['OAuth connect for LinkedIn, X, Facebook Pages, Instagram', 'Encrypted tokens, health checks, fallback mode', 'Live verification still needs developer apps and approvals'] },
+  { name: 'Phase 3 · AI Content Studio', status: 'Built', items: ['Platform-specific drafts and repurposing', 'Claim check against verified facts', 'Routine / important / sensitive classification'] },
+  { name: 'Phase 4 · Media and publishing', status: 'Built', items: ['Media library, approvals, calendar', 'Scheduler with idempotency, retries and pause', 'Publish calls are untested against live platforms'] },
+  { name: 'Phase 5 · Analytics', status: 'Next', items: ['Metrics sync and historical snapshots', 'Raw platform metrics vs normalized KPIs', 'Content ranking and best-time suggestions from real data'] },
+  { name: 'Phase 6 · Engagement and leads', status: 'Planned', items: ['Unified inbox with AI reply suggestions', 'Lead identification, pipeline and attribution'] },
+  { name: 'Phase 7 · AI marketing automation', status: 'Planned', items: ['Daily planning and routine auto-publish rules', 'AI strategist (correlation vs causation) and email reports', 'In-app notifications'] },
+  { name: 'Phase 8 · Revenue and optimization', status: 'Planned', items: ['Revenue and sponsorship tracking with eligibility', 'Marketing attribution, final testing and hardening'] },
 ]
 const tone = { Built: 'green', Next: 'indigo', Planned: 'gray' } as const
 

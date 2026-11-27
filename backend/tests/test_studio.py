@@ -112,7 +112,7 @@ def test_platform_validation_never_silently_truncates(client, ai):
     x = next(v for v in item["variants"] if v["platform"] == "x")
     assert x["body"] == long_post and any("20 characters over" in p for p in x["problems"])
     ig = next(v for v in item["variants"] if v["platform"] == "instagram")
-    assert any("need an image or video" in p for p in ig["problems"])
+    assert any("need an image" in p for p in ig["problems"])
 
 
 def test_thread_parts_checked_individually(client, ai):

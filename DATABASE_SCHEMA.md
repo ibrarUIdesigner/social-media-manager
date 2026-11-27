@@ -20,13 +20,14 @@ PostgreSQL. All tables have `id` (UUID, PK), `created_at`, `updated_at`. Workspa
 **ai_usage**: workspace_id, user_id, feature, provider, model, prompt_version, input_tokens, output_tokens, cost_usd (null unless prices configured), ok
 **content_items**: workspace_id, title, pillar, source_idea_id (nullable), campaign_id (nullable), brief, mode (`generate`|`repurpose`), target_audience, importance (`routine`|`important`|`sensitive`), created_by (`user`|`ai`)
 **post_variants**: content_item_id, social_account_id, body, hashtags (jsonb), status (`draft`|`needs_review`|`approved`|`scheduled`|`publishing`|`published`|`failed`|`cancelled`), scheduled_for, cta, media_suggestion, importance, flags (jsonb review reasons), ai_metadata (jsonb: provider, model, prompt_version, tokens), claims (jsonb: text, fact_id, verified), claims_verified (bool), requires_approval (bool), platform_post_id (nullable), published_at, idempotency_key (unique)
+**post_variants publishing columns**: platform_post_id (set once, never republished), published_at, next_attempt_at, attempt_count, last_error, publish_progress (jsonb, ids already posted so threads resume)
 **variant_media**: post_variant_id, media_id, position
-**media_assets**: workspace_id, storage_key, mime_type, size_bytes, width, height, alt_text, tags (jsonb)
+**media_assets** (Phase 4 additions: category, original_name, duration_seconds, public_token for Instagram fetch): workspace_id, storage_key, mime_type, size_bytes, width, height, alt_text, tags (jsonb)
 **approvals**: post_variant_id, requested_at, decided_by, decision (`approved`|`rejected`|`changes_requested`), comment, decided_at
 
 ## Publishing
-**publish_attempts**: post_variant_id, attempt_no, started_at, finished_at, outcome (`success`|`transient_error`|`permanent_error`|`skipped`), http_status, error_code, error_message, response_excerpt — one row per attempt, never deleted
-**automation_settings**: workspace_id, social_account_id (nullable = workspace-wide), auto_publish_routine (bool), is_paused (bool), paused_reason, daily_post_limit, quiet_hours (jsonb)
+**publish_attempts**: post_variant_id, attempt_no, started_at, finished_at, outcome (`started`|`success`|`transient_error`|`permanent_error`|`skipped`), workspace_id, http_status, error_code, error_message, response_excerpt — one row per attempt, never deleted
+**automation_settings** (Phase 4: `platform` replaces `social_account_id`; NULL = workspace-wide, which starts paused; quiet_start/quiet_end, max_retries default 3): workspace_id, social_account_id (nullable = workspace-wide), auto_publish_routine (bool), is_paused (bool), paused_reason, daily_post_limit, quiet_hours (jsonb)
 **audit_log**: workspace_id, actor_id, action, entity_type, entity_id, details (jsonb)
 
 ## Analytics

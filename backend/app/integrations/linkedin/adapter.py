@@ -1,13 +1,29 @@
+import re
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 
 from app.core.config import get_settings
-from app.integrations.base import AccountInfo, AdapterError, TokenSet, check, http
+from app.integrations.base import (
+    AccountInfo,
+    AdapterError,
+    PublishRequest,
+    PublishResult,
+    TokenSet,
+    check,
+    http,
+)
 
 AUTH = "https://www.linkedin.com/oauth/v2/authorization"
 TOKEN = "https://www.linkedin.com/oauth/v2/accessToken"
 USERINFO = "https://api.linkedin.com/v2/userinfo"
 SCOPES = ["openid", "profile", "w_member_social"]
+API = "https://api.linkedin.com/rest"
+API_VERSION = "202411"  # YYYYMM; LinkedIn retires old versions, so keep this current
+
+
+def escape_little_text(text: str) -> str:
+    """The Posts API commentary field treats these characters as markup."""
+    return re.sub(r"([\\|{}@\[\]()<>*_~])", r"\\\1", text)
 
 
 class LinkedInAdapter:
@@ -95,3 +111,58 @@ class LinkedInAdapter:
 
     def verify(self, account: AccountInfo, token: TokenSet) -> None:
         self._me(token)
+
+    def _headers(self, token: TokenSet) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {token.access_token}",
+            "LinkedIn-Version": API_VERSION,
+            "X-Restli-Protocol-Version": "2.0.0",
+        }
+
+    def publish(self, account: AccountInfo, token: TokenSet, req: PublishRequest) -> PublishResult:
+        author = f"urn:li:person:{account.external_id}"
+        body: dict = {
+            "author": author,
+            "commentary": escape_little_text(req.text),
+            "visibility": "PUBLIC",
+            "distribution": {
+                "feedDistribution": "MAIN_FEED",
+                "targetEntities": [],
+                "thirdPartyDistributionChannels": [],
+            },
+            "lifecycleState": "PUBLISHED",
+            "isReshareDisabledByAuthor": False,
+        }
+        h = self._headers(token)
+        with http(60) as c:
+            if req.media:
+                m = req.media[0]
+                init = check(
+                    c.post(
+                        f"{API}/images?action=initializeUpload",
+                        headers=h,
+                        json={"initializeUploadRequest": {"owner": author}},
+                    ),
+                    "LinkedIn image upload init",
+                ).get("value", {})
+                if "uploadUrl" not in init or "image" not in init:
+                    raise AdapterError("LinkedIn upload init returned no upload URL", True)
+                up = c.put(init["uploadUrl"], headers=h, content=m.data)
+                if up.status_code >= 400:
+                    raise AdapterError(
+                        f"LinkedIn image upload failed (HTTP {up.status_code})",
+                        permanent=up.status_code < 500,
+                        status_code=up.status_code,
+                    )
+                body["content"] = {"media": {"id": init["image"], "altText": m.alt}}
+            r = c.post(f"{API}/posts", headers=h, json=body)
+        if r.status_code >= 400:
+            check(r, "LinkedIn publish")
+        post_id = r.headers.get("x-restli-id", "")
+        if not post_id:
+            raise AdapterError("LinkedIn accepted the post but returned no id", permanent=True)
+        return PublishResult(
+            ids=[post_id],
+            url=f"https://www.linkedin.com/feed/update/{post_id}/",
+            raw=f"HTTP {r.status_code}",
+        )

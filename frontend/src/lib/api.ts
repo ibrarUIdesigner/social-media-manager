@@ -88,6 +88,9 @@ export interface Variant {
   status: VariantStatus; importance: Importance; requires_approval: boolean
   claims: Claim[]; claims_verified: boolean; flags: string[]; problems: string[]
   ai_metadata: Record<string, unknown>; scheduled_for: string | null; updated_at: string
+  media: { id: string; name: string; mime: string; width: number | null; height: number | null; alt: string }[]
+  social_account_id: string | null; platform_post_id: string | null; published_at: string | null
+  next_attempt_at: string | null; last_error: string; attempt_count: number
 }
 export interface ContentItem {
   id: string; title: string; pillar: string; target_audience: string; brief: string
@@ -107,3 +110,36 @@ export interface AIUsage {
   cost_usd: number | null; cost_note: string
   by_feature: { feature: string; calls: number; input_tokens: number; output_tokens: number }[]
 }
+
+export async function upload<T>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = { 'X-CSRF-Token': csrf() }
+  if (workspaceId) headers['X-Workspace-Id'] = workspaceId
+  const res = await fetch(`/api${path}`, { method: 'POST', credentials: 'include', headers, body: form })
+  const data: unknown = await res.json().catch(() => null)
+  if (!res.ok) throw new ApiError(res.status, messageOf(data, `Upload failed (${res.status})`))
+  return data as T
+}
+
+export type MediaCategory =
+  | 'brand_graphics' | 'agency_graphics' | 'portfolio_screenshots' | 'project_videos' | 'carousels'
+  | 'infographics' | 'logos' | 'templates' | 'generated' | 'uploaded'
+export interface MediaAsset {
+  id: string; category: MediaCategory; original_name: string; mime_type: string; size_bytes: number
+  width: number | null; height: number | null; duration_seconds: number | null
+  alt_text: string; tags: string[]; created_at: string; in_use: number
+}
+export interface ReviewEntry { item_id: string; title: string; pillar: string; account_handle: string | null; variant: Variant }
+export interface CalendarEntry {
+  variant_id: string; item_id: string; title: string; platform: Platform; status: VariantStatus
+  importance: Importance; when: string | null; account_handle: string | null; account_id: string | null; last_error: string
+}
+export interface Attempt {
+  id: string; variant_id: string; title: string; platform: Platform; attempt_no: number; started_at: string
+  finished_at: string | null; outcome: 'started' | 'success' | 'transient_error' | 'permanent_error' | 'skipped'
+  http_status: number | null; error_code: string; error_message: string; response_excerpt: string
+}
+export interface AutomationRow {
+  platform: Platform | null; is_paused: boolean; paused_reason: string; daily_post_limit: number | null
+  quiet_start: string | null; quiet_end: string | null; max_retries: number
+}
+export interface Automation { workspace: AutomationRow; platforms: AutomationRow[]; scheduler_enabled: boolean }

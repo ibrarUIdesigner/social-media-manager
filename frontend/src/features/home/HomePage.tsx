@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Check, Circle, Target } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
 import { Badge, EmptyState, ErrorState, MetricCard, Skeleton } from '../../components/ui/Feedback'
 import { cn } from '../../lib/cn'
-import { useAccounts, useFacts, useProfile } from '../../lib/queries'
+import { useAccounts, useCalendar, useFacts, useProfile } from '../../lib/queries'
+import { addDays, startOfWeek } from '../calendar/dates'
 import { useWorkspace } from '../../lib/session'
 
 const NO_ACCOUNT = 'No social account is connected yet. Metrics appear after account connection and the first metrics sync.'
@@ -38,6 +39,9 @@ export function HomePage() {
   const profile = useProfile()
   const facts = useFacts()
   const accounts = useAccounts()
+  const weeksStart = useMemo(() => addDays(startOfWeek(new Date()), -7 * 7), [])
+  const weeksEnd = useMemo(() => addDays(startOfWeek(new Date()), 7), [])
+  const posted = useCalendar(weeksStart.toISOString(), weeksEnd.toISOString(), '')
   const [chart, setChart] = useState(CHARTS[0].id)
   const [openPlatform, setOpenPlatform] = useState<string | null>(null)
 
@@ -57,6 +61,16 @@ export function HomePage() {
   ]
   const remaining = steps.filter((s) => !s.done)
   const current = CHARTS.find((c) => c.id === chart) ?? CHARTS[0]
+  const weekly = (() => {
+    const counts = Array<number>(8).fill(0)
+    for (const e of posted.data ?? []) {
+      if (e.status !== 'published' || !e.when) continue
+      const idx = Math.floor((startOfWeek(new Date(e.when)).getTime() - weeksStart.getTime()) / (7 * 86400000))
+      if (idx >= 0 && idx < 8) counts[idx] += 1
+    }
+    const labels = counts.map((_, i) => addDays(weeksStart, i * 7).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }))
+    return { counts, labels, total: counts.reduce((a, b) => a + b, 0) }
+  })()
 
   return (
     <div className="space-y-8">
@@ -126,6 +140,21 @@ export function HomePage() {
             <svg className="absolute inset-4 h-[calc(100%-2rem)] w-[calc(100%-2rem)] text-border" aria-hidden>
               {[0, 1, 2, 3].map((i) => <line key={i} x1="0" x2="100%" y1={`${i * 33}%`} y2={`${i * 33}%`} stroke="currentColor" strokeDasharray="4 6" />)}
             </svg>
+            {chart === 'frequency' && weekly.total > 0 ? (
+              <div className="relative flex h-full flex-col justify-end">
+                <div className="flex h-44 items-end gap-3" role="img" aria-label={`Posts published per week, ${weekly.total} in total over 8 weeks`}>
+                  {weekly.counts.map((n, i) => (
+                    <div key={i} className="flex flex-1 flex-col items-center justify-end gap-1">
+                      <span className="text-xs text-muted">{n}</span>
+                      <motion.div initial={{ height: 0 }} animate={{ height: `${(n / Math.max(...weekly.counts, 1)) * 100}%` }} transition={{ duration: 0.4, delay: i * 0.03 }}
+                        className="w-full rounded-t bg-accent" style={{ minHeight: n ? 4 : 0 }} />
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-1 flex gap-3 text-center text-xs text-muted">{weekly.labels.map((l) => <span key={l} className="flex-1">{l}</span>)}</div>
+                <p className="mt-2 text-xs text-muted">Counted from your own publishing history (weeks start Monday).</p>
+              </div>
+            ) : (
             <AnimatePresence mode="wait">
               <motion.div key={current.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}
                 className="relative grid h-full place-items-center">
@@ -135,6 +164,7 @@ export function HomePage() {
                 </div>
               </motion.div>
             </AnimatePresence>
+            )}
           </div>
         </Card>
       </section>

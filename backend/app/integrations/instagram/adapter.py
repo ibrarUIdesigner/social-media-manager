@@ -1,6 +1,14 @@
 from app.core.config import get_settings
 from app.integrations import meta
-from app.integrations.base import AccountInfo, TokenSet
+from app.integrations.base import (
+    AccountInfo,
+    AdapterError,
+    PublishRequest,
+    PublishResult,
+    TokenSet,
+    check,
+    http,
+)
 
 SCOPES = [
     "instagram_basic",
@@ -58,3 +66,33 @@ class InstagramAdapter:
 
     def verify(self, account: AccountInfo, token: TokenSet) -> None:
         meta.verify_node(account.external_id, token)
+
+    def publish(self, account: AccountInfo, token: TokenSet, req: PublishRequest) -> PublishResult:
+        """Two-step container flow: create a media container from a public image URL, then
+        publish it. An unpublished container is harmless, so a retry cannot double-post."""
+        if not req.media or not req.media[0].public_url:
+            raise AdapterError(
+                "Instagram needs an image with a public URL (set PUBLIC_MEDIA_BASE_URL).", True
+            )
+        auth = {"access_token": token.access_token}
+        with http(60) as c:
+            container = check(
+                c.post(
+                    meta.graph(f"{account.external_id}/media"),
+                    data={"image_url": req.media[0].public_url, "caption": req.text, **auth},
+                ),
+                "Instagram container creation",
+            )
+            cid = container.get("id")
+            if not cid:
+                raise AdapterError("Instagram returned no container id", permanent=True)
+            pub = check(
+                c.post(
+                    meta.graph(f"{account.external_id}/media_publish"),
+                    data={"creation_id": cid, **auth},
+                ),
+                "Instagram publish",
+            )
+        if not pub.get("id"):
+            raise AdapterError("Instagram published but returned no media id", permanent=True)
+        return PublishResult(ids=[str(pub["id"])], url="", raw="HTTP 200")

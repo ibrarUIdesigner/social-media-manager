@@ -1,6 +1,14 @@
 from app.core.config import get_settings
 from app.integrations import meta
-from app.integrations.base import AccountInfo, TokenSet
+from app.integrations.base import (
+    AccountInfo,
+    AdapterError,
+    PublishRequest,
+    PublishResult,
+    TokenSet,
+    check,
+    http,
+)
 
 SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts"]
 
@@ -50,3 +58,27 @@ class FacebookAdapter:
 
     def verify(self, account: AccountInfo, token: TokenSet) -> None:
         meta.verify_node(account.external_id, token)
+
+    def publish(self, account: AccountInfo, token: TokenSet, req: PublishRequest) -> PublishResult:
+        """Posts to the Page feed (text) or the Page photos edge (one image with caption)."""
+        auth = {"access_token": token.access_token}
+        with http(60) as c:
+            if req.media:
+                m = req.media[0]
+                r = c.post(
+                    meta.graph(f"{account.external_id}/photos"),
+                    data={"caption": req.text, **auth},
+                    files={"source": (m.name, m.data, m.mime)},
+                )
+            else:
+                r = c.post(
+                    meta.graph(f"{account.external_id}/feed"),
+                    data={"message": req.text, **auth},
+                )
+        data = check(r, "Facebook publish")
+        post_id = data.get("post_id") or data.get("id")
+        if not post_id:
+            raise AdapterError("Facebook accepted the post but returned no id", permanent=True)
+        return PublishResult(
+            ids=[str(post_id)], url=f"https://www.facebook.com/{post_id}", raw="HTTP 200"
+        )

@@ -4,6 +4,8 @@ import tempfile
 _tmp = tempfile.mkdtemp()
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
 os.environ["AI_PROVIDER"] = "none"
+os.environ["SCHEDULER_ENABLED"] = "false"
+os.environ["MEDIA_DIR"] = os.path.join(_tmp, "media")
 
 import pytest
 from fastapi.testclient import TestClient

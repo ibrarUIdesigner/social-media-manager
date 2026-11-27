@@ -1,10 +1,23 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import accounts, auth, studio, workspaces
+from app.api import accounts, auth, publishing, studio, workspaces
 from app.core.config import get_settings
 
-app = FastAPI(title="BrandPilot API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    from app.workers.scheduler import start_scheduler
+
+    sched = start_scheduler()  # None when SCHEDULER_ENABLED=false (tests)
+    yield
+    if sched:
+        sched.shutdown(wait=False)
+
+
+app = FastAPI(title="BrandPilot API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -19,6 +32,8 @@ app.include_router(workspaces.router)
 app.include_router(accounts.router)
 app.include_router(accounts.callback_router)
 app.include_router(studio.router)
+app.include_router(publishing.router)
+app.include_router(publishing.public_router)
 
 
 @app.get("/api/health", tags=["health"])

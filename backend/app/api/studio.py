@@ -4,11 +4,12 @@ from sqlalchemy.orm import Session
 
 from app.ai import get_ai_provider
 from app.ai.base import AIUnavailable
-from app.ai.platforms import RULES, validate
+from app.ai.platforms import RULES
 from app.api.deps import csrf_protect, current_user, current_workspace
+from app.api.serializers import item_out, variant_out
 from app.core.config import get_settings
 from app.core.db import get_db
-from app.models import AIUsage, ContentItem, PostVariant, User, Workspace
+from app.models import AIUsage, ContentItem, PostVariant, PublishAttempt, User, Workspace
 from app.schemas.studio import (
     ContentItemOut,
     GenerateIn,
@@ -22,43 +23,6 @@ from app.services import studio
 from app.services.workspaces import audit
 
 router = APIRouter(prefix="/api", dependencies=[Depends(csrf_protect)], tags=["studio"])
-
-
-def variant_out(v: PostVariant) -> VariantOut:
-    return VariantOut(
-        id=v.id,
-        platform=v.platform,
-        body=v.body,
-        hashtags=v.hashtags,
-        cta=v.cta,
-        media_suggestion=v.media_suggestion,
-        status=v.status,
-        importance=v.importance,
-        requires_approval=v.requires_approval,
-        claims=v.claims,
-        claims_verified=v.claims_verified,
-        flags=v.flags,
-        # Media attachment arrives with the media library; until then none is attached.
-        problems=validate(v.platform, v.body, v.hashtags, media_attached=False),
-        ai_metadata=v.ai_metadata,
-        scheduled_for=v.scheduled_for,
-        updated_at=v.updated_at,
-    )
-
-
-def item_out(i: ContentItem, missing: list[str] | None = None) -> ContentItemOut:
-    return ContentItemOut(
-        id=i.id,
-        title=i.title,
-        pillar=i.pillar,
-        target_audience=i.target_audience,
-        brief=i.brief,
-        mode=i.mode,
-        importance=i.importance,
-        created_at=i.created_at,
-        variants=[variant_out(v) for v in i.variants],
-        missing_platforms=missing or [],
-    )
 
 
 @router.get("/studio/platform-rules")
@@ -94,7 +58,7 @@ def generate(
         raise HTTPException(503, str(exc)) from exc
     except studio.GenerationError as exc:
         raise HTTPException(502, str(exc)) from exc
-    return item_out(item, missing)
+    return item_out(db, item, missing)
 
 
 @router.get("/content", response_model=list[ContentItemOut])
@@ -116,7 +80,7 @@ def list_content(
             sub = sub.where(PostVariant.platform == platform)
         q = q.where(ContentItem.id.in_(sub))
     items = db.scalars(q.order_by(ContentItem.created_at.desc()).limit(100)).all()
-    return [item_out(i) for i in items]
+    return [item_out(db, i) for i in items]
 
 
 def _item(db: Session, ws: Workspace, item_id: str) -> ContentItem:
@@ -141,7 +105,7 @@ def _variant(db: Session, ws: Workspace, vid: str) -> PostVariant:
 def get_content(
     item_id: str, ws: Workspace = Depends(current_workspace), db: Session = Depends(get_db)
 ):
-    return item_out(_item(db, ws, item_id))
+    return item_out(db, _item(db, ws, item_id))
 
 
 @router.delete("/content/{item_id}", status_code=204)
@@ -154,6 +118,13 @@ def delete_content(
     i = _item(db, ws, item_id)
     if any(v.status in ("scheduled", "publishing", "published") for v in i.variants):
         raise HTTPException(409, "Cancel scheduled posts first; published posts are kept.")
+    has_history = db.scalar(
+        select(func.count())
+        .select_from(PublishAttempt)
+        .where(PublishAttempt.post_variant_id.in_([v.id for v in i.variants]))
+    )
+    if has_history:
+        raise HTTPException(409, "This content has publishing history, which is kept.")
     audit(db, user, ws.id, "content.delete", "content_item", i.id)
     db.delete(i)
     db.commit()
@@ -169,17 +140,20 @@ def patch_variant(
 ):
     v = _variant(db, ws, variant_id)
     tags = list(dict.fromkeys(t.lstrip("#").strip() for t in body.hashtags if t.strip("# ")))
-    v = studio.edit_variant(
-        db,
-        user,
-        ws,
-        v,
-        body=body.body,
-        hashtags=tags,
-        cta=body.cta,
-        media_suggestion=body.media_suggestion,
-    )
-    return variant_out(v)
+    try:
+        v = studio.edit_variant(
+            db,
+            user,
+            ws,
+            v,
+            body=body.body,
+            hashtags=tags,
+            cta=body.cta,
+            media_suggestion=body.media_suggestion,
+        )
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return variant_out(db, v)
 
 
 @router.post("/variants/{variant_id}/regenerate", response_model=VariantOut)
@@ -199,7 +173,7 @@ def regenerate(
         raise HTTPException(503, str(exc)) from exc
     except studio.GenerationError as exc:
         raise HTTPException(502, str(exc)) from exc
-    return variant_out(v)
+    return variant_out(db, v)
 
 
 @router.get("/ai/usage", response_model=UsageOut)

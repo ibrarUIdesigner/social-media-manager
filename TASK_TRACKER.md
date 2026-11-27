@@ -85,6 +85,36 @@ Update this file at the end of every work session. Newest delivery report goes a
 **UNTESTED LIVE:** the Claude call and the real model's JSON compliance. The parser rejects bad output instead of guessing; prompt wording may need tuning against real responses.
 **Known limitations:** claim detection relies on the model listing its claims plus heuristics (figures, promo and sensitive wording); a claim phrased without numbers or keywords and not listed by the model can slip past, so the approval rules remain the safety net. Edited text keeps the original claim list. Instagram drafts always show "needs media" until the media library exists. Platform character limits are the documented standard values; verify against current docs. Cost needs `AI_PRICE_INPUT_PER_MTOK` / `AI_PRICE_OUTPUT_PER_MTOK`.
 
+## Phase 4 (spec order) — Media and Publishing
+- [x] Media library: upload, content sniffing, dimensions from headers, MP4 duration, categories, tags, alt text, search/filter, authenticated file route
+- [x] Per-platform media checks (Instagram JPEG-only, aspect ratio, public URL; X image upload unsupported; one image per post; video unsupported)
+- [x] Approval workflow (approve with acknowledgement of flags, reject, withdraw), approvals recorded
+- [x] Scheduling and immediate publish (explicit confirmation in UI), cancel, reopen, manual retry, mark-as-published for fallback accounts
+- [x] Publisher: atomic claim, idempotency, never republish a stored post id, attempt log for every try, retries with backoff (default 3, configurable), rate-limit and 401 handling, thread resume, quiet hours, daily limit
+- [x] Pause/resume for the workspace (starts paused) and per platform; held posts are never lost
+- [x] Crash recovery: interrupted posts become failed and require explicit confirmation to retry
+- [x] APScheduler worker (30 s tick), plain-ID job functions so a Celery move is wiring only
+- [x] Adapter publish methods: LinkedIn (text + image), X (post + thread), Facebook Page (text + photo), Instagram (container flow) - untested live
+- [x] Calendar month/week/day, platform filter, drag-and-drop rescheduling, ready-to-schedule tray
+- [x] Publishing page (queue, history, pause controls) and live Running/Paused status pill
+- [x] Dashboard publishing-frequency chart from real publishing history
+- [ ] Live verification of every adapter publish call (needs credentials and approvals)
+- [ ] Video publishing, multi-image/carousel, X image upload, LinkedIn/Facebook video
+- [ ] Video thumbnails (needs ffmpeg), AI image generation (needs a provider decision)
+- [ ] Routine auto-publish rules and the daily automation routine (automation phase)
+- [ ] In-app notifications for failures and expired tokens (notifications are in a later phase)
+- [ ] Cross-workspace calendar view
+
+### Phase 4 delivery report
+**Completed:** everything checked above.
+**Files:** `backend/app/services/{media,publishing}.py`, `backend/app/workers/scheduler.py`, `backend/app/api/{publishing,serializers}.py`, `backend/app/schemas/publishing.py`, adapter `publish` methods, `backend/alembic/versions/0004_*`, `backend/tests/test_publishing.py`, `frontend/src/features/{media,approvals,publishing,calendar}/**`.
+**DB:** migration 0004 (media_assets, variant_media, approvals, publish_attempts, automation_settings, and publishing columns on post_variants). Verified upgrade, downgrade, upgrade and `alembic check` on a fresh database. Publish attempts are never deleted; content with history cannot be deleted.
+**Dependencies added:** `python-multipart` (file uploads), `apscheduler` (lightweight scheduler per AGENTS.md).
+**Tests:** 33 new backend tests (81 total pass) with MockTransport platform fixtures: header parsing for PNG/JPEG/GIF/WebP/MP4, type sniffing and rejection, media isolation, approval gating and flag acknowledgement, schedule validation, edit/media change resets approval, publish exactly once, double-fire race logged as `skipped`, stored post id blocks republish, transient retry with backoff then success, retries exhausted, permanent and 401 handling, 429 Retry-After, default-paused and per-platform pause with resume, quiet hours, daily limit, thread resume without reposting, unexpected error not retried, crash recovery and confirmed retry, Facebook photo, Instagram container flow, LinkedIn image upload, public media gating, manual publish, calendar/queue/history, scheduler wiring. Browser checks: Approvals, Publishing, Calendar, drag-and-drop reschedule (real drag events), Media thumbnails.
+**UNTESTED LIVE:** all publish calls (LinkedIn Posts API version header and little-text escaping, X v2 tweets, Facebook feed/photos, Instagram container flow). Hashtag handling inside LinkedIn commentary is the least certain.
+**Known limitations:** one image per post; no video, carousel or X image upload; Instagram needs `PUBLIC_MEDIA_BASE_URL` (a public HTTPS address) and serves the image through an unguessable-token URL; media stored on local disk; the scheduler runs inside the API process (one instance); a crash mid-publish is never auto-retried because the platform state cannot be proven, so the user confirms; times show in the browser's time zone while quiet hours and daily limits use the workspace time zone.
+**Bugs found and fixed while verifying:** autogenerated migration referenced an app class (made plain SQLAlchemy types); test and UI label for the final failed attempt.
+
 ## Phase 3 (old plan) — Publishing (LinkedIn, X)
 - [ ] Decide X API tier (paid vs fallback)
 - [ ] Apply for LinkedIn product access

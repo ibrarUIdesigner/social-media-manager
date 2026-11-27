@@ -332,6 +332,12 @@ def edit_variant(
     cta: str,
     media_suggestion: str,
 ) -> PostVariant:
+    if v.status in ("publishing", "published"):
+        raise ValueError("This post is publishing or already published and cannot be edited.")
+    if v.status == "scheduled" or v.scheduled_for:
+        # Changed content must be re-approved and re-scheduled.
+        v.scheduled_for = None
+        v.next_attempt_at = None
     v.body, v.hashtags, v.cta, v.media_suggestion = body, hashtags, cta, media_suggestion
     stored = [{"text": c["text"], "fact_id": c.get("fact_id")} for c in v.claims]
     ev = evaluate(

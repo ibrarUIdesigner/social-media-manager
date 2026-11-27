@@ -11,3 +11,4 @@ dist/
 brandpilot.db
 .env
 *.tsbuildinfo
+storage/

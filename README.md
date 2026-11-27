@@ -36,6 +36,13 @@ Open http://localhost:5173 and register. To enable the AI playground set `AI_PRO
 3. Put the client ids/secrets in `backend/.env`, restart the backend, then use **Accounts**.
 Without credentials, every platform can still be added in fallback mode (draft and export only).
 
+## Media and publishing (Phase 4)
+- Publishing starts **paused** for every workspace. Open **Publishing** and press Resume when you are ready; scheduled posts wait safely while paused.
+- Uploaded media is stored in `backend/storage/` (git-ignored). Override with `MEDIA_DIR`.
+- The scheduler runs inside the API process and checks for due posts every 30 seconds (`SCHEDULER_INTERVAL_SECONDS`). Set `SCHEDULER_ENABLED=false` to turn it off.
+- Instagram fetches images from a public URL. Set `PUBLIC_MEDIA_BASE_URL` to a publicly reachable HTTPS address of this backend (for example a tunnel). Leave it blank and Instagram publishing stays unavailable.
+- Every publishing attempt is logged and kept. If the app crashes mid-publish, the post is marked failed and you confirm before it is retried, to avoid a duplicate.
+
 ## Tests
 
 ```powershell

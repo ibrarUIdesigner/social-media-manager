@@ -213,6 +213,13 @@ class PostVariant(Base, Timestamps):
     scheduled_for: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     ai_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
     idempotency_key: Mapped[str] = mapped_column(String(36), unique=True, default=_id)
+    # Publishing state
+    platform_post_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    publish_progress: Mapped[list] = mapped_column(JSON, default=list)  # ids already posted
     item: Mapped[ContentItem] = relationship(back_populates="variants")
 
 
@@ -231,3 +238,75 @@ class AIUsage(Base, Timestamps):
     output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
     ok: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class MediaAsset(Base, Timestamps):
+    __tablename__ = "media_assets"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    category: Mapped[str] = mapped_column(String(30), default="uploaded")
+    original_name: Mapped[str] = mapped_column(String(255))
+    storage_key: Mapped[str] = mapped_column(String(300))
+    mime_type: Mapped[str] = mapped_column(String(60))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    alt_text: Mapped[str] = mapped_column(Text, default="")
+    tags: Mapped[list] = mapped_column(JSON, default=list)
+    public_token: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+
+
+class VariantMedia(Base):
+    __tablename__ = "variant_media"
+    __table_args__ = (UniqueConstraint("post_variant_id", "media_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    post_variant_id: Mapped[str] = mapped_column(ForeignKey("post_variants.id"), index=True)
+    media_id: Mapped[str] = mapped_column(ForeignKey("media_assets.id"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Approval(Base, Timestamps):
+    __tablename__ = "approvals"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    post_variant_id: Mapped[str] = mapped_column(ForeignKey("post_variants.id"), index=True)
+    decided_by: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    decision: Mapped[str] = mapped_column(String(20))  # approved | rejected
+    comment: Mapped[str] = mapped_column(Text, default="")
+    acknowledged_flags: Mapped[list] = mapped_column(JSON, default=list)
+    decided_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+
+
+class PublishAttempt(Base, Timestamps):
+    """One row per attempt, never deleted (history is kept even if content is removed)."""
+
+    __tablename__ = "publish_attempts"
+    __table_args__ = (UniqueConstraint("post_variant_id", "attempt_no"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    post_variant_id: Mapped[str] = mapped_column(ForeignKey("post_variants.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    attempt_no: Mapped[int] = mapped_column(Integer)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # started | success | transient_error | permanent_error | skipped
+    outcome: Mapped[str] = mapped_column(String(20), default="started")
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error_code: Mapped[str] = mapped_column(String(60), default="")
+    error_message: Mapped[str] = mapped_column(Text, default="")
+    response_excerpt: Mapped[str] = mapped_column(Text, default="")
+
+
+class AutomationSetting(Base, Timestamps):
+    """platform NULL = workspace-wide. Workspace-wide starts paused (AGENTS.md safety rule)."""
+
+    __tablename__ = "automation_settings"
+    __table_args__ = (UniqueConstraint("workspace_id", "platform"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    platform: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    is_paused: Mapped[bool] = mapped_column(Boolean, default=False)
+    paused_reason: Mapped[str] = mapped_column(Text, default="")
+    daily_post_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    quiet_start: Mapped[str | None] = mapped_column(String(5), nullable=True)  # "HH:MM"
+    quiet_end: Mapped[str | None] = mapped_column(String(5), nullable=True)
+    max_retries: Mapped[int] = mapped_column(Integer, default=3)

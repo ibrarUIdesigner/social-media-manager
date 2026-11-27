@@ -1,0 +1,52 @@
+/* BrandPilot theme tokens. Import once in frontend/src/main.tsx (or index.css).
+   Add this to index.html <head> for fonts:
+   <link rel="preconnect" href="https://fonts.googleapis.com">
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..600&family=JetBrains+Mono:wght@400..500&family=Manrope:wght@400..700&display=swap" rel="stylesheet">
+   Theme switching: toggle class "dark" on <html> (Tailwind darkMode: "class"). */
+
+:root {
+  --canvas: #F7F4EE; --surface: #FFFFFF; --surface-sunken: #F0ECE3;
+  --border: #E6E1D6; --border-strong: #8A877F;
+  --ink: #14161C; --ink-muted: #565B67;
+  --brand: #0F5C4D; --brand-hover: #0B4A3E; --on-brand: #FFFFFF; --brand-soft: #E3F0EC; --brand-ink: #0F5C4D;
+  --gold: #A8782B; --gold-soft: #F6EBD3; --gold-ink: #7A5A1A;
+  --success: #1F7A4D; --success-soft: #E4F3EA; --success-ink: #14633A;
+  --warning: #B7791F; --warning-soft: #FBF0D9; --warning-ink: #7A4F00;
+  --danger: #B42318; --danger-soft: #FBE4E1; --danger-ink: #B42318;
+  --info: #1D4ED8; --info-soft: #E2EAFB; --info-ink: #1D4ED8;
+  --focus-ring: #0F5C4D;
+  --platform-linkedin: #0A66C2; --platform-x: #14161C; --platform-facebook: #1877F2; --platform-instagram: #C13584;
+  --shadow-xs: 0 1px 2px rgba(20,22,28,0.05);
+  --shadow-sm: 0 1px 2px rgba(20,22,28,0.06), 0 2px 6px rgba(20,22,28,0.05);
+  --shadow-md: 0 4px 12px rgba(20,22,28,0.08), 0 2px 4px rgba(20,22,28,0.04);
+  --shadow-lg: 0 16px 40px rgba(20,22,28,0.12), 0 4px 8px rgba(20,22,28,0.05);
+  --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --layout-sidebar: 264px; --layout-sidebar-collapsed: 76px; --layout-topbar: 64px; --layout-content-max: 1280px;
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #0C0E12; --surface: #14171D; --surface-sunken: #0F1217;
+  --border: #2A2F3A; --border-strong: #667082;
+  --ink: #F2EFE8; --ink-muted: #A3A8B5;
+  --brand: #3DD6A6; --brand-hover: #66E3BC; --on-brand: #04130E; --brand-soft: #123228; --brand-ink: #3DD6A6;
+  --gold: #E3B866; --gold-soft: #33280F; --gold-ink: #E3B866;
+  --success: #5FD38D; --success-soft: #12301F; --success-ink: #6FDB9B;
+  --warning: #F5C451; --warning-soft: #33270A; --warning-ink: #F5C451;
+  --danger: #FF8A80; --danger-soft: #3A1512; --danger-ink: #FF8A80;
+  --info: #8DB0FF; --info-soft: #12203F; --info-ink: #8DB0FF;
+  --focus-ring: #3DD6A6;
+  --platform-linkedin: #5AA9F0; --platform-x: #F2EFE8; --platform-facebook: #6AA6FF; --platform-instagram: #F06BB0;
+  --shadow-xs: 0 0 0 1px rgba(255,255,255,0.04);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.5);
+  --shadow-md: 0 6px 20px rgba(0,0,0,0.5);
+  --shadow-lg: 0 24px 56px rgba(0,0,0,0.6);
+  color-scheme: dark;
+}
+
+html { background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-size: 14px; line-height: 22px; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

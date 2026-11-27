@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { CheckCircle2, Copy, RefreshCw, Save, XCircle } from 'lucide-react'
+import { CheckCircle2, Copy, ImagePlus, RefreshCw, Save, X, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
@@ -8,13 +8,17 @@ import { Input, Textarea } from '../../components/ui/Field'
 import { TagInput } from '../../components/ui/TagInput'
 import { useToast } from '../../components/ui/Toast'
 import { ApiError, type BrandProfile, type PlatformRule, type Variant } from '../../lib/api'
-import { useStudioMutations } from '../../lib/queries'
+import { useAttachMedia, useStudioMutations } from '../../lib/queries'
+import { MediaPicker } from '../media/MediaPage'
+import { MediaThumb } from '../media/MediaThumb'
 import { ImportanceBadge, StatusBadge } from './badges'
 import { CharRing, PostPreview } from './PostPreview'
 
 /** Editor + live preview + claim panel for one platform version. Remount on server change. */
 export function VariantEditor({ v, rule, profile }: { v: Variant; rule: PlatformRule; profile: BrandProfile }) {
   const m = useStudioMutations()
+  const attach = useAttachMedia()
+  const [picker, setPicker] = useState(false)
   const toast = useToast()
   const [body, setBody] = useState(v.body)
   const [tags, setTags] = useState(v.hashtags)
@@ -48,6 +52,21 @@ export function VariantEditor({ v, rule, profile }: { v: Variant; rule: Platform
         <Input label="Call to action" value={cta} onChange={(e) => setCta(e.target.value)} hint={rule.cta_style} />
         <Textarea label={`Media (${rule.media_required ? 'required' : 'optional'})`} value={media} onChange={(e) => setMedia(e.target.value)}
           className="min-h-16" hint={rule.media_format} />
+        <div className="rounded-card border border-border p-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {v.media.map((a) => (
+              <div key={a.id} className="relative">
+                <MediaThumb id={a.id} mime={a.mime} alt={a.alt || a.name} className="size-20 rounded-card" />
+                <button aria-label={`Remove ${a.name}`} onClick={() => attach.mutate({ variantId: v.id, mediaIds: v.media.filter((x) => x.id !== a.id).map((x) => x.id) }, { onSuccess: () => toast.success('Media removed'), onError: fail })}
+                  className="absolute -right-2 -top-2 grid size-6 place-items-center rounded-full border border-border bg-surface shadow-card hover:text-danger"><X className="size-3.5" /></button>
+              </div>
+            ))}
+            <Button variant="secondary" icon={<ImagePlus className="size-4" />} onClick={() => setPicker(true)}>{v.media.length ? 'Change media' : 'Attach media'}</Button>
+          </div>
+          {(v.status === 'approved' || v.status === 'scheduled') && <p className="mt-2 text-xs text-muted">Changing media on an approved or scheduled post sends it back for review.</p>}
+        </div>
+        <MediaPicker key={String(picker)} open={picker} onClose={() => setPicker(false)} selected={v.media.map((a) => a.id)} saving={attach.isPending}
+          onSave={(ids) => attach.mutate({ variantId: v.id, mediaIds: ids }, { onSuccess: () => { toast.success('Media updated'); setPicker(false) }, onError: fail })} />
 
         {v.problems.length > 0 && (
           <ul role="alert" className="space-y-1 rounded-card border border-warning/40 bg-warning/10 p-3 text-sm">
