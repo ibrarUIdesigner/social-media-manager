@@ -1,82 +1,72 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUpRight, PenLine, Trash2 } from 'lucide-react'
+import { ChevronRight, PenLine, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
-import { Card, PageHeader } from '../../components/ui/Card'
-import { FilterChip, SearchInput, Select } from '../../components/ui/Controls'
+import { SearchInput, Select } from '../../components/ui/Controls'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { ConfirmDialog } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/Toast'
 import { ApiError, type ContentItem, type VariantStatus } from '../../lib/api'
 import { cn, timeAgo } from '../../lib/cn'
 import { useContentList, useProfile, useStudioMutations } from '../../lib/queries'
-import { ImportanceBadge, PLATFORM_DOT, PLATFORM_LABEL, StatusBadge, ALL_PLATFORMS } from './badges'
+import { PLATFORM_DOT, PLATFORM_LABEL, ALL_PLATFORMS } from './badges'
 
 const TABS: { id: '' | VariantStatus; label: string }[] = [
   { id: '', label: 'All' },
   { id: 'draft', label: 'Draft' },
-  { id: 'needs_review', label: 'Needs review' },
+  { id: 'needs_review', label: 'Review' },
   { id: 'approved', label: 'Approved' },
   { id: 'scheduled', label: 'Scheduled' },
   { id: 'published', label: 'Published' },
   { id: 'failed', label: 'Failed' },
 ]
+const LABEL: Record<VariantStatus, string> = {
+  draft: 'Draft', needs_review: 'Needs review', approved: 'Approved', scheduled: 'Scheduled',
+  publishing: 'Publishing', published: 'Published', failed: 'Failed', cancelled: 'Cancelled',
+}
+const DOT: Record<string, string> = {
+  published: 'bg-success', scheduled: 'bg-brand', publishing: 'bg-brand', approved: 'bg-brand/60',
+  needs_review: 'bg-warning', failed: 'bg-danger', draft: 'bg-line-strong', cancelled: 'bg-line-strong',
+}
 const READY: VariantStatus[] = ['approved', 'scheduled', 'publishing', 'published']
-const DOT: Record<string, string> = { published: 'bg-success', scheduled: 'bg-brand', approved: 'bg-brand/60', publishing: 'bg-brand', needs_review: 'bg-warning', failed: 'bg-danger' }
 
-/** One idea with all of its platform versions: how far along each is, at a glance. */
-function DraftCard({ it, onOpen, onDelete }: { it: ContentItem; onOpen: () => void; onDelete: () => void }) {
-  const n = it.variants.length
-  const ready = it.variants.filter((v) => READY.includes(v.status)).length
+/** One idea as one dense row: title and first line, a mark per platform version with its state, pillar, age. */
+function Row({ it, onOpen, onDelete }: { it: ContentItem; onOpen: () => void; onDelete: () => void }) {
   const needsYou = it.variants.some((v) => v.status === 'needs_review' || v.status === 'failed')
-  const excerpt = it.variants.find((v) => v.body)?.body ?? ''
+  const excerpt = (it.variants.find((v) => v.body)?.body ?? '').replace(/\s+/g, ' ')
+  const ready = it.variants.filter((v) => READY.includes(v.status)).length
   return (
-    <Card interactive className="group relative flex h-full flex-col overflow-hidden">
-      <div className="flex h-1 w-full" aria-hidden>
-        {it.variants.length === 0 ? <span className="flex-1 bg-line" /> : it.variants.map((v) => <span key={v.id} className="flex-1" style={{ background: PLATFORM_DOT[v.platform] }} />)}
-      </div>
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col p-5 text-left">
-        <div className="flex items-start justify-between gap-3">
-          <h2 className="font-display text-[19px] font-medium leading-snug tracking-tight">{it.title}</h2>
-          <ArrowUpRight className="mt-1 size-4 shrink-0 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-        </div>
-        {excerpt && <p className="mt-2 line-clamp-3 whitespace-pre-line text-small leading-6 text-ink-muted">{excerpt}</p>}
+    <div className="group relative flex items-center transition-colors hover:bg-surface-sunken/60 focus-within:bg-surface-sunken/60">
+      <button type="button" onClick={onOpen} aria-label={`Open ${it.title}`}
+        className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 pl-4 pr-2 text-left focus-visible:outline-none sm:grid-cols-[minmax(0,1fr)_auto_9.5rem_4.5rem] sm:pl-5">
+        <span className="min-w-0">
+          <span className="flex items-center gap-2">
+            {needsYou && <span className="size-1.5 shrink-0 rounded-full bg-warning" role="img" aria-label="Needs your attention" />}
+            <span className="truncate text-small font-semibold">{it.title}</span>
+          </span>
+          <span className="mt-0.5 block truncate text-caption text-ink-muted">{excerpt || 'No text yet'}</span>
+        </span>
 
-        <ul className="mt-4 space-y-1.5">
+        <span className="flex items-center gap-1.5" aria-label={`${ready} of ${it.variants.length} versions approved or beyond`}>
           {it.variants.map((v) => (
-            <li key={v.id} className="flex items-center gap-2 text-small">
-              <span className="size-2 shrink-0 rounded-full" style={{ background: PLATFORM_DOT[v.platform] }} aria-hidden />
-              <span className="w-20 shrink-0 font-medium">{PLATFORM_LABEL[v.platform]}</span>
-              <StatusBadge status={v.status} />
-              {v.status === 'scheduled' && v.scheduled_for && (
-                <time className="ml-auto text-caption text-ink-muted" dateTime={v.scheduled_for}>{new Date(v.scheduled_for).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</time>
-              )}
-            </li>
+            <span key={v.id} className="relative" title={`${PLATFORM_LABEL[v.platform]} · ${LABEL[v.status]}`}>
+              <span className="grid size-6 place-items-center rounded-md font-display text-[11px] text-white" style={{ background: PLATFORM_DOT[v.platform] }} aria-hidden>{PLATFORM_LABEL[v.platform][0]}</span>
+              <span className={cn('absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-surface', DOT[v.status])} aria-hidden />
+              <span className="sr-only">{PLATFORM_LABEL[v.platform]}: {LABEL[v.status]}</span>
+            </span>
           ))}
-        </ul>
+        </span>
 
-        {n > 0 && (
-          <div className="mt-4" role="img" aria-label={`${ready} of ${n} versions approved or beyond`}>
-            <div className="flex gap-1">
-              {it.variants.map((v) => <span key={v.id} className={cn('h-1.5 flex-1 rounded-full', DOT[v.status] ?? 'bg-line')} />)}
-            </div>
-            <p className="mt-1.5 text-caption text-ink-muted">{ready === n ? 'All versions approved or published' : `${ready} of ${n} versions approved or beyond`}</p>
-          </div>
-        )}
+        <span className="hidden truncate text-caption text-ink-muted sm:block">{it.pillar || 'No pillar'}</span>
+        <time className="hidden text-right text-caption text-ink-muted sm:block" dateTime={it.created_at}>{timeAgo(it.created_at)}</time>
       </button>
-      <div className="flex items-center justify-between gap-2 border-t border-line bg-surface-sunken/30 px-5 py-2.5">
-        <p className="min-w-0 truncate text-caption text-ink-muted">
-          {needsYou && <span className="mr-1.5 inline-block size-1.5 rounded-full bg-warning align-middle" aria-label="Needs your attention" />}
-          {it.pillar || 'No pillar'} · {it.mode === 'repurpose' ? 'repurposed' : 'new idea'} · {timeAgo(it.created_at)}
-        </p>
-        <div className="flex items-center gap-1">
-          <ImportanceBadge importance={it.importance} />
-          <button aria-label={`Delete ${it.title}`} onClick={onDelete}
-            className="grid size-8 place-items-center rounded-full text-ink-muted transition-colors hover:bg-danger-soft hover:text-danger-ink"><Trash2 className="size-4" /></button>
-        </div>
-      </div>
-    </Card>
+      <span className="flex shrink-0 items-center pr-3">
+        <button type="button" aria-label={`Delete ${it.title}`} onClick={onDelete}
+          className="grid size-8 place-items-center rounded-full text-ink-muted opacity-0 transition-[opacity,color,background-color] hover:bg-danger-soft hover:text-danger-ink focus-visible:opacity-100 group-hover:opacity-100 max-sm:opacity-100"><Trash2 className="size-4" /></button>
+        <ChevronRight className="ml-1 size-4 text-ink-muted/60 max-sm:hidden" aria-hidden />
+      </span>
+    </div>
   )
 }
 
@@ -110,58 +100,64 @@ export function DraftsPage() {
   const clear = () => { setStatus(''); setPlatform(''); setPillar(''); setSearch('') }
 
   return (
-    <div className="space-y-5">
-      <PageHeader eyebrow="Drafts" title="Everything you have written" subtitle="Each idea with its platform versions and where every version stands."
-        actions={<Link to="/studio"><Button icon={<PenLine className="size-4" />}>New content</Button></Link>} />
+    <div className="mx-auto max-w-5xl space-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Drafts</p>
+          <h1 className="mt-1 text-display-md">Everything you have written</h1>
+        </div>
+        <Link to="/studio"><Button icon={<PenLine className="size-4" />}>New content</Button></Link>
+      </header>
 
-      {/* Status tabs double as a summary: counts are ideas that have at least one version in that state */}
-      <div role="tablist" aria-label="Filter by status" className="scroll-thin flex gap-1.5 overflow-x-auto pb-1">
-        {TABS.filter((t) => t.id === '' || counts[t.id]).map((t) => {
-          const on = status === t.id
-          return (
-            <button key={t.id || 'all'} role="tab" aria-selected={on} onClick={() => setStatus(t.id)}
-              className={cn('inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 text-small font-medium transition-colors',
-                on ? 'border-brand/50 bg-brand-soft text-brand-ink' : 'border-line bg-surface text-ink-muted hover:text-ink')}>
-              {t.id && <span className={cn('size-2 rounded-full', DOT[t.id] ?? 'bg-line-strong')} aria-hidden />}
-              {t.label}
-              <span className="tabular rounded-full bg-surface-sunken px-1.5 text-caption text-ink-muted">{counts[t.id] ?? 0}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-        <SearchInput label="Search drafts" placeholder="Search titles and text" value={search} onChange={setSearch} className="w-full sm:w-64" />
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Platform filter">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <div role="tablist" aria-label="Filter by status" className="scroll-thin flex min-w-0 gap-0.5 overflow-x-auto rounded-full border border-line bg-surface p-0.5 shadow-xs">
+          {TABS.filter((t) => t.id === '' || counts[t.id]).map((t) => {
+            const on = status === t.id
+            return (
+              <button key={t.id || 'all'} role="tab" aria-selected={on} onClick={() => setStatus(t.id)}
+                className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-small font-medium transition-colors', on ? 'bg-brand-soft text-brand-ink' : 'text-ink-muted hover:text-ink')}>
+                {t.label}<span className="tabular text-caption opacity-70">{counts[t.id] ?? 0}</span>
+              </button>
+            )
+          })}
+        </div>
+        <SearchInput label="Search drafts" placeholder="Search" value={search} onChange={setSearch} className="w-full sm:ml-auto sm:w-40" />
+        <div className="flex items-center gap-1" role="group" aria-label="Platform filter">
           {ALL_PLATFORMS.map((p) => (
-            <FilterChip key={p} active={platform === p} onClick={() => setPlatform(platform === p ? '' : p)}>
-              <span className="size-2 rounded-full" style={{ background: PLATFORM_DOT[p] }} aria-hidden />{PLATFORM_LABEL[p]}
-            </FilterChip>
+            <button key={p} type="button" aria-pressed={platform === p} title={PLATFORM_LABEL[p]} aria-label={PLATFORM_LABEL[p]} onClick={() => setPlatform(platform === p ? '' : p)}
+              className={cn('grid size-8 place-items-center rounded-full border transition-colors', platform === p ? 'border-brand/50 bg-brand-soft' : 'border-line bg-surface hover:border-line-strong')}>
+              <span className="size-2.5 rounded-full" style={{ background: PLATFORM_DOT[p] }} aria-hidden />
+            </button>
           ))}
         </div>
-        <Select aria-label="Filter by pillar" className="w-44" value={pillar} onChange={(e) => setPillar(e.target.value)}>
+        <Select aria-label="Filter by pillar" className="w-36" value={pillar} onChange={(e) => setPillar(e.target.value)}>
           <option value="">All pillars</option>{(profile.data?.pillars ?? []).map((p) => <option key={p} value={p}>{p}</option>)}
         </Select>
-        {filtered && <Button variant="ghost" onClick={clear}>Clear filters</Button>}
-        {q.data && <span className="ml-auto text-caption text-ink-muted" aria-live="polite">{shown.length} of {all.length}</span>}
+        {filtered && <button type="button" onClick={clear} className="text-small font-medium text-brand-ink hover:underline">Clear</button>}
       </div>
 
       {q.isError ? <ErrorState message="Could not load drafts" error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? (
-        <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3"><Skeleton className="h-64" /><Skeleton className="h-64" /><Skeleton className="h-64" /></div>
+        <div className="space-y-px overflow-hidden rounded-card border border-line">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-14 rounded-none" />)}</div>
       ) : shown.length === 0 ? (
-        <Card><EmptyState title={filtered ? 'No drafts match these filters' : 'No drafts yet'}
+        <div className="rounded-card border border-line bg-surface"><EmptyState title={filtered ? 'No drafts match these filters' : 'No drafts yet'}
           body={filtered ? 'Try clearing a filter or searching for something else.' : 'Generate your first set of platform drafts in the Content Studio.'}
-          action={!filtered ? <Link to="/studio"><Button>Open Content Studio</Button></Link> : <Button variant="secondary" onClick={clear}>Clear filters</Button>} /></Card>
+          action={!filtered ? <Link to="/studio"><Button>Open Content Studio</Button></Link> : <Button variant="secondary" onClick={clear}>Clear filters</Button>} /></div>
       ) : (
-        <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-          <AnimatePresence initial={false}>
-            {shown.map((it) => (
-              <motion.li key={it.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }}>
-                <DraftCard it={it} onOpen={() => nav(`/studio?item=${it.id}`)} onDelete={() => setToDelete(it)} />
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
+        <section aria-label="Drafts" className="overflow-hidden rounded-card border border-line bg-surface shadow-xs">
+          <div className="hidden grid-cols-[minmax(0,1fr)_auto_9.5rem_4.5rem] gap-x-4 border-b border-line bg-surface-sunken/50 py-2 pl-5 pr-12 text-caption font-medium uppercase tracking-wide text-ink-muted sm:grid" aria-hidden>
+            <span>Idea</span><span>Versions</span><span>Pillar</span><span className="text-right">Created</span>
+          </div>
+          <ul className="divide-y divide-line">
+            <AnimatePresence initial={false}>
+              {shown.map((it) => (
+                <motion.li key={it.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.15 }}>
+                  <Row it={it} onOpen={() => nav(`/studio?item=${it.id}`)} onDelete={() => setToDelete(it)} />
+                </motion.li>
+              ))}
+            </AnimatePresence>
+          </ul>
+          <p className="border-t border-line bg-surface-sunken/30 px-5 py-2 text-caption text-ink-muted" aria-live="polite">{shown.length} of {all.length} {all.length === 1 ? 'idea' : 'ideas'}</p>
+        </section>
       )}
 
       <ConfirmDialog open={!!toDelete} onClose={() => setToDelete(null)} title="Remove this content?"
