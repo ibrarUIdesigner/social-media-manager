@@ -138,7 +138,7 @@ export interface PlatformRule {
 }
 export interface GenerateRequest {
   mode: 'generate' | 'repurpose'; brief: string; pillar: string; audience: string
-  platforms: Platform[]; instruction: string
+  platforms: Platform[]; instruction: string; accounts?: Record<string, string>
 }
 export interface AIUsage {
   calls: number; failed_calls: number; input_tokens: number; output_tokens: number

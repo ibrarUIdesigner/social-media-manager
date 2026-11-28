@@ -10,6 +10,8 @@ class GenerateIn(BaseModel):
     audience: str = Field(default="", max_length=1000)
     platforms: list[str] = Field(min_length=1, max_length=4)
     instruction: str = Field(default="", max_length=500)
+    # platform -> social account id, for workspaces with several pages or profiles
+    accounts: dict[str, str] = Field(default_factory=dict, max_length=4)
 
 
 class VariantOut(BaseModel):

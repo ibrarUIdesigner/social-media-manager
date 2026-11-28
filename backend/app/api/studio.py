@@ -14,7 +14,15 @@ from app.api.deps import csrf_protect, current_user, current_workspace
 from app.api.serializers import item_out, variant_out
 from app.core.config import get_settings
 from app.core.db import get_db
-from app.models import AIUsage, ContentItem, PostVariant, PublishAttempt, User, Workspace
+from app.models import (
+    AIUsage,
+    ContentItem,
+    PostVariant,
+    PublishAttempt,
+    SocialAccount,
+    User,
+    Workspace,
+)
 from app.schemas.studio import (
     ContentItemOut,
     GenerateIn,
@@ -78,6 +86,19 @@ def generate(
     platforms = list(dict.fromkeys(body.platforms))
     if any(p not in RULES for p in platforms):
         raise HTTPException(422, "Unknown platform")
+    accounts: dict[str, SocialAccount] = {}
+    for p, aid in body.accounts.items():
+        a = db.scalar(
+            select(SocialAccount).where(
+                SocialAccount.id == aid,
+                SocialAccount.workspace_id == ws.id,
+                SocialAccount.platform == p,
+                SocialAccount.status.in_(("connected", "fallback")),
+            )
+        )
+        if p not in platforms or a is None:
+            raise HTTPException(422, "Choose a connected account for that platform.")
+        accounts[p] = a
     try:
         provider = get_ai_provider()
         item, missing = studio.generate_content(
@@ -91,6 +112,7 @@ def generate(
             audience=body.audience,
             platforms=platforms,
             instruction=body.instruction,
+            accounts=accounts,
         )
     except AIUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc

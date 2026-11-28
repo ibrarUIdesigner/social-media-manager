@@ -1,35 +1,19 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertCircle, ArrowRight, Check, ChevronDown, History, Link2, PenLine, Plus, Sparkles } from 'lucide-react'
+import { AlertCircle, ArrowRight, ChevronDown, History, Link2, PenLine, Plus, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { Segmented } from '../../components/ui/Controls'
 import { ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { ProgressBar } from '../../components/ui/States'
 import { ApiError, type ContentItem, type GenerateRequest, type Platform } from '../../lib/api'
 import { cn, timeAgo } from '../../lib/cn'
 import { useAccounts, useContentItem, useContentList, usePlatformRules, useProfile, useFacts, useStudioMutations } from '../../lib/queries'
 import { ImportanceBadge, ALL_PLATFORMS, PLATFORM_DOT, PLATFORM_LABEL } from './badges'
-import { IdeaPills, useDefaultIdeas } from './IdeaPills'
+import { Composer } from './Composer'
+import { useDefaultIdeas } from './IdeaPills'
 import { VariantEditor } from './VariantEditor'
 
-const selectCls = 'h-9 w-full rounded-input border border-line bg-surface px-2 text-sm shadow-xs focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15'
-const inputCls = 'h-9 w-full rounded-input border border-line bg-surface px-3 text-sm shadow-xs focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15'
-
-/** Numbered section header used to walk through the composer. */
-function Step({ n, title, hint, done }: { n: number; title: string; hint?: string; done?: boolean }) {
-  return (
-    <div className="flex items-start gap-3">
-      <span className={cn('mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-caption font-semibold transition-colors',
-        done ? 'bg-success text-white' : 'bg-brand-soft text-brand-ink')}>{done ? <Check className="size-3.5" aria-hidden /> : n}</span>
-      <div className="min-w-0">
-        <h2 className="text-body-lg font-semibold leading-6">{title}</h2>
-        {hint && <p className="text-caption text-ink-muted">{hint}</p>}
-      </div>
-    </div>
-  )
-}
 
 /** Header dropdown: jump to any recent piece of work without giving up page width. */
 function RecentMenu({ items, activeId, onOpen }: { items: ContentItem[]; activeId: string | null; onOpen: (id: string) => void }) {
@@ -129,7 +113,7 @@ export function StudioPage() {
   const [instruction, setInstruction] = useState('')
   const [tab, setTab] = useState<Platform | null>(null)
   const [composerOpen, setComposerOpen] = useState(true)
-  const [options, setOptions] = useState(false)
+  const [acct, setAcct] = useState<Partial<Record<Platform, string>>>({})
 
   useEffect(() => { if (profile.data && !audience) setAudience(profile.data.audience) }, [profile.data]) // eslint-disable-line react-hooks/exhaustive-deps
   // Other pages launch the studio with context (?brief=&pillar=&platform=&mode=&from=), so insight becomes a draft in one click.
@@ -149,7 +133,7 @@ export function StudioPage() {
   }, [qBrief, qMode, qPlatform, itemId])
   useEffect(() => {
     if (itemId || !qPillar || !profile.data) return
-    if (profile.data.pillars.includes(qPillar)) { setPillar(qPillar); setOptions(true) }
+    if (profile.data.pillars.includes(qPillar)) setPillar(qPillar)
   }, [qPillar, profile.data, itemId])
   // A draft opened from elsewhere (?item=) starts with the composer folded away.
   useEffect(() => { if (itemId) setComposerOpen(false) }, [itemId])
@@ -163,7 +147,6 @@ export function StudioPage() {
   const briefRef = useRef<HTMLTextAreaElement>(null)
   const variants = item.data?.variants ?? []
   const activeTab = variants.find((v) => v.platform === tab) ?? variants[0]
-  const accountFor = (p: Platform) => usable.find((a) => a.platform === p)
   const goNext = () => {
     const i = variants.findIndex((x) => x.id === activeTab?.id)
     const order = [...variants.slice(i + 1), ...variants.slice(0, Math.max(i, 0))]
@@ -173,7 +156,10 @@ export function StudioPage() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const req: GenerateRequest = { mode, brief: brief.trim(), pillar, audience: audience.trim(), platforms, instruction: instruction.trim() }
+    // Each platform is written for one specific account (page or profile); default to the first.
+    const accounts: Record<string, string> = {}
+    for (const p of platforms) { const id = acct[p] ?? usable.find((a) => a.platform === p)?.id; if (id) accounts[p] = id }
+    const req: GenerateRequest = { mode, brief: brief.trim(), pillar, audience: audience.trim(), platforms, instruction: instruction.trim(), accounts }
     generate.mutate(req, { onSuccess: (it) => { setTab(null); setParams({ item: it.id }); setComposerOpen(false) } })
   }
   const toggle = (p: Platform) => setPicked(platforms.includes(p) ? platforms.filter((x) => x !== p) : [...platforms, p])
@@ -186,7 +172,6 @@ export function StudioPage() {
   const noFacts = (facts.data ?? []).filter((f) => f.is_active).length === 0
   const folded = !composerOpen && !generate.isPending
   const noAccounts = !!accounts.data && available.length === 0
-  const briefOk = brief.trim().length >= 3
   const recentItems = (recent.data ?? []).slice(0, 8)
 
   return (
@@ -244,106 +229,14 @@ export function StudioPage() {
                       <Button type="button" variant="secondary" onClick={() => setComposerOpen(true)}>Edit brief</Button>
                     </motion.div>
                   ) : (
-                    <motion.div key="open" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} className="divide-y divide-line">
-                      {/* 1 · Brief */}
-                      <section className="space-y-3 p-5" aria-label="Step 1: brief">
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <Step n={1} done={briefOk} title={mode === 'generate' ? 'What do you want to say?' : 'What should be repurposed?'}
-                            hint={mode === 'generate' ? 'A topic, a point of view, or rough notes.' : 'Paste a long post or article. Each platform gets a native rewrite.'} />
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Segmented name="studio-mode" label="Mode" value={mode} onChange={setMode}
-                              options={[{ value: 'generate', label: 'New idea' }, { value: 'repurpose', label: 'Repurpose' }]} />
-                          </div>
-                        </div>
-
-                        {mode === 'generate' && (
-                          <IdeaPills ideas={ideas} pillars={profile.data.pillars} audience={profile.data.audience} selectedBrief={brief}
-                            onPick={(i) => { setBrief(i.brief); setPicked(null); if (i.pillar && profile.data.pillars.includes(i.pillar)) setPillar(i.pillar); briefRef.current?.focus() }} />
-                        )}
-
-                        <textarea ref={briefRef} aria-label={mode === 'generate' ? 'Topic or brief' : 'Source to repurpose'} required minLength={3} maxLength={8000}
-                          value={brief} onChange={(e) => setBrief(e.target.value)}
-                          placeholder={mode === 'generate' ? 'e.g. Building an AI-powered business automation workflow' : 'Paste your long post, article or notes here...'}
-                          className="block min-h-32 w-full resize-y rounded-card border border-line bg-surface px-4 py-3 font-display text-[18px] leading-7 shadow-xs placeholder:text-ink-muted/60 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15" />
-                      </section>
-
-                      {/* 2 · Platforms (connected only) */}
-                      <section className="space-y-3 p-5" aria-label="Step 2: platforms">
-                        <Step n={2} done={platforms.length > 0} title="Where will it be posted?" hint="Only your connected platforms are listed. One native version is written for each." />
-                        {!accounts.data ? <Skeleton className="h-16" /> : (
-                          <fieldset>
-                            <legend className="sr-only">Platforms</legend>
-                            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                              {available.map((p) => {
-                                const on = platforms.includes(p)
-                                const r = rules.data[p]
-                                const a = accountFor(p)
-                                return (
-                                  <button key={p} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(p)}
-                                    title={`${r.max_chars > 10000 ? 'long form' : `${r.max_chars} chars`}${r.thread ? ' · threads' : ''}${r.media_required ? ' · media required' : ''}`}
-                                    className={cn('relative flex flex-col items-start gap-0.5 rounded-card border p-3 text-left transition-colors',
-                                      on ? 'border-brand/50 bg-brand-soft/60' : 'border-line bg-surface hover:border-line-strong')}>
-                                    <span className="flex w-full items-center gap-2 text-small font-medium">
-                                      <span className="size-2.5 rounded-full" style={{ background: PLATFORM_DOT[p] }} aria-hidden />{PLATFORM_LABEL[p]}
-                                      <span className={cn('ml-auto grid size-4.5 place-items-center rounded-full border transition-colors', on ? 'border-brand bg-brand text-brand-on' : 'border-line-strong/60')} aria-hidden>
-                                        {on && <Check className="size-3" />}
-                                      </span>
-                                    </span>
-                                    <span className="max-w-full truncate text-caption text-ink-muted">{a?.mode === 'fallback' ? 'Manual posting' : a?.handle || a?.display_name || 'Connected'}</span>
-                                    <span className="text-caption text-ink-muted">{r.max_chars > 10000 ? 'Long form' : `${r.max_chars} chars`}{r.media_required ? ' · media needed' : ''}</span>
-                                  </button>
-                                )
-                              })}
-                            </div>
-                            {notConnected.length > 0 && (
-                              <p className="mt-2 text-caption text-ink-muted">
-                                Not connected: {notConnected.map((p) => PLATFORM_LABEL[p]).join(', ')}.{' '}
-                                <Link to="/accounts" className="font-medium text-brand-ink hover:underline">Connect more</Link>
-                              </p>
-                            )}
-                          </fieldset>
-                        )}
-                      </section>
-
-                      {/* 3 · Generate */}
-                      <section className="space-y-3 bg-surface-sunken/40 p-5" aria-label="Step 3: generate">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <Step n={3} title="Generate drafts" hint="One native version per platform. Image prompts are one click away on each." />
-                          <button type="button" aria-expanded={options} onClick={() => setOptions((o) => !o)}
-                            className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-small text-ink-muted hover:text-ink">
-                            Options<ChevronDown className={cn('size-3.5 transition-transform', options && 'rotate-180')} aria-hidden />
-                          </button>
-                          <div className="ml-auto flex items-center gap-2">
-                            {itemId && <Button type="button" variant="ghost" onClick={() => setComposerOpen(false)}>Cancel</Button>}
-                            <Button type="submit" loading={generate.isPending} disabled={!briefOk || platforms.length === 0} icon={<Sparkles className="size-4" />}>
-                              {generate.isPending ? 'Writing drafts...' : `Generate ${platforms.length} ${platforms.length === 1 ? 'draft' : 'drafts'}`}
-                            </Button>
-                          </div>
-                        </div>
-                        <AnimatePresence initial={false}>
-                          {options && (
-                            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
-                              <div className="grid gap-4 pt-1 sm:grid-cols-3">
-                                <div className="space-y-1.5">
-                                  <label htmlFor="pillar" className="block text-small font-medium">Content pillar</label>
-                                  <select id="pillar" value={pillar} onChange={(e) => setPillar(e.target.value)} className={selectCls}>
-                                    <option value="">No specific pillar</option>
-                                    {profile.data.pillars.map((p) => <option key={p} value={p}>{p}</option>)}
-                                  </select>
-                                </div>
-                                <div className="space-y-1.5">
-                                  <label htmlFor="aud" className="block text-small font-medium">Target audience</label>
-                                  <input id="aud" value={audience} onChange={(e) => setAudience(e.target.value)} maxLength={1000} className={inputCls} />
-                                </div>
-                                <div className="space-y-1.5">
-                                  <label htmlFor="ins" className="block text-small font-medium">Extra instruction</label>
-                                  <input id="ins" value={instruction} onChange={(e) => setInstruction(e.target.value)} maxLength={500} placeholder="e.g. practical tone, end with a question" className={inputCls} />
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </section>
+                    <motion.div key="open" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
+                      <Composer profile={profile.data} rules={rules.data} usable={usable} available={available} notConnected={notConnected}
+                        platforms={platforms} toggle={toggle} acct={acct} setAcct={(pl, id) => setAcct((m) => ({ ...m, [pl]: id }))}
+                        mode={mode} setMode={setMode} brief={brief} setBrief={setBrief} briefRef={briefRef}
+                        pillar={pillar} setPillar={setPillar} audience={audience} setAudience={setAudience}
+                        instruction={instruction} setInstruction={setInstruction}
+                        ideas={ideas} onPickIdea={(i) => { setBrief(i.brief); setPicked(null); if (i.pillar && profile.data.pillars.includes(i.pillar)) setPillar(i.pillar); briefRef.current?.focus() }}
+                        busy={generate.isPending} canCancel={!!itemId} onCancel={() => setComposerOpen(false)} onSubmit={submit} />
                     </motion.div>
                   )}
                 </AnimatePresence>

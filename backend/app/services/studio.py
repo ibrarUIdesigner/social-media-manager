@@ -15,6 +15,7 @@ from app.models import (
     BrandProfile,
     ContentItem,
     PostVariant,
+    SocialAccount,
     User,
     VerifiedFact,
     Workspace,
@@ -196,6 +197,11 @@ def _call(
     return res
 
 
+def account_label(a: SocialAccount) -> str:
+    name = a.display_name or a.handle
+    return f"{name} ({a.handle})" if a.handle and a.handle != name else name
+
+
 def generate_content(
     db: Session,
     user: User,
@@ -208,7 +214,9 @@ def generate_content(
     audience: str,
     platforms: list[str],
     instruction: str = "",
+    accounts: dict[str, SocialAccount] | None = None,
 ) -> tuple[ContentItem, list[str]]:
+    accounts = accounts or {}
     system, prompt, refs = build_prompts(
         db,
         ws.id,
@@ -218,6 +226,7 @@ def generate_content(
         audience=audience,
         platforms=platforms,
         instruction=instruction,
+        pages={p: account_label(a) for p, a in accounts.items()},
     )
     res = _call(db, user, ws, provider, f"studio.{mode}", system, prompt)
     gen = parse(res.text, platforms)  # GenerationError propagates; nothing is saved
@@ -249,6 +258,7 @@ def generate_content(
             hashtags=rv.hashtags,
             cta=rv.cta,
             media_suggestion=rv.media_suggestion,
+            social_account_id=accounts[p].id if p in accounts else None,
             ai_metadata=_meta(res, mode, instruction, rv.image_prompt),
             **ev,
         )
@@ -271,6 +281,11 @@ def generate_content(
     return item, gen.missing
 
 
+def _page_for(db: Session, v: PostVariant) -> dict[str, str]:
+    a = db.get(SocialAccount, v.social_account_id) if v.social_account_id else None
+    return {v.platform: account_label(a)} if a else {}
+
+
 def regenerate_variant(
     db: Session,
     user: User,
@@ -289,6 +304,7 @@ def regenerate_variant(
         audience=item.target_audience,
         platforms=[v.platform],
         instruction=instruction,
+        pages=_page_for(db, v),
     )
     res = _call(db, user, ws, provider, "studio.regenerate", system, prompt)
     gen = parse(res.text, [v.platform])

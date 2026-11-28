@@ -406,3 +406,57 @@ def test_post_ideas_errors(client, ai):
     assert client.post("/api/studio/ideas", headers=h, json={}).status_code == 502
     ai.reply = AIUnavailable("No AI provider configured.")
     assert client.post("/api/studio/ideas", headers=h, json={}).status_code == 503
+
+
+# ---- per-page (account) targeting -------------------------------------------------------
+def _mk_pages(client, hh):
+    from tests.test_publishing import mk_account
+
+    wid = hh["X-Workspace-Id"]
+    return (
+        wid,
+        mk_account(wid, "facebook"),
+        mk_account(wid, "facebook"),
+        mk_account(wid, "linkedin"),
+    )
+
+
+def test_generate_for_a_chosen_page_sets_it_and_tells_the_model(client, ai):
+    hh = setup(client)
+    wid, page_a, page_b, li = _mk_pages(client, hh)
+    from app.core.db import SessionLocal
+    from app.models import SocialAccount
+
+    with SessionLocal() as db:
+        db.get(SocialAccount, page_b).display_name = "Acme Studio"
+        db.commit()
+    ai.reply = reply(variant("facebook", "A post for the studio page."))
+    r = gen(client, hh, platforms=["facebook"], accounts={"facebook": page_b})
+    assert r.status_code == 201
+    assert r.json()["variants"][0]["social_account_id"] == page_b
+    sent = ai.calls[-1][1]
+    assert "Publishing account per platform" in sent and "Acme Studio" in sent
+    vid = r.json()["variants"][0]["id"]
+    ai.reply = reply(variant("facebook", "Second take for the studio page."))
+    client.post(f"/api/variants/{vid}/regenerate", json={"instruction": ""}, headers=hh)
+    assert "Acme Studio" in ai.calls[-1][1]  # page context survives regeneration
+
+
+def test_generate_rejects_wrong_platform_foreign_or_unlisted_accounts(client, ai):
+    hh = setup(client)
+    wid, page_a, page_b, li = _mk_pages(client, hh)
+    ai.reply = reply(variant("facebook", "x"))
+    assert gen(client, hh, platforms=["facebook"], accounts={"facebook": li}).status_code == 422
+    assert gen(client, hh, platforms=["facebook"], accounts={"x": page_a}).status_code == 422
+    assert gen(client, hh, platforms=["facebook"], accounts={"facebook": "nope"}).status_code == 422
+    other = setup_second(client)
+    assert (
+        gen(client, other, platforms=["facebook"], accounts={"facebook": page_a}).status_code == 422
+    )
+    assert not ai.calls  # nothing was sent to the model
+
+
+def setup_second(client):
+    h = signup(client, "second@example.com")
+    wid = client.get("/api/workspaces").json()[0]["id"]
+    return {**h, "X-Workspace-Id": wid}

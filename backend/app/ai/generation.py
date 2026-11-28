@@ -55,6 +55,7 @@ def build_prompts(
     audience: str,
     platforms: list[str],
     instruction: str = "",
+    pages: dict[str, str] | None = None,
 ) -> tuple[str, str, dict[str, VerifiedFact]]:
     system, _ = build_system_prompt(db, workspace_id)
     refs = fact_refs(db, workspace_id)
@@ -79,6 +80,15 @@ def build_prompts(
         if mode == "repurpose"
         else "Write original content about the TOPIC below, natively for each platform."
     )
+    pages_block = ""
+    if pages:
+        pages_block = (
+            "Publishing account per platform (write for exactly this account's audience and "
+            "name; never mention other accounts, and never invent facts about the account):"
+            + chr(10)
+            + chr(10).join(f"- {p}: {name}" for p, name in pages.items())
+            + chr(10)
+        )
     user = f"""{task}
 {"TOPIC" if mode != "repurpose" else "SOURCE"}:
 \"\"\"
@@ -86,7 +96,7 @@ def build_prompts(
 \"\"\"
 Content pillar: {pillar or "(none)"}
 Target audience: {audience or "(use the brand audience)"}
-Extra instruction: {instruction or "(none)"}
+{pages_block}Extra instruction: {instruction or "(none)"}
 
 Platforms and rules (each version must differ in structure, length and tone):
 {rules}

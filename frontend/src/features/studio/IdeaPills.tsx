@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUpRight, Lightbulb, RefreshCw, Sparkles } from 'lucide-react'
+import { Lightbulb, RefreshCw, Sparkles } from 'lucide-react'
 import { Skeleton } from '../../components/ui/Feedback'
 import { ApiError, post, type IdeasResult, type PostIdea, type Platform } from '../../lib/api'
 import { cn } from '../../lib/cn'
@@ -44,8 +44,6 @@ export function useDefaultIdeas(platforms: Platform[], enabled: boolean) {
   return { ...q, refresh }
 }
 
-const ACCENTS = ['var(--brand)', 'var(--gold)', 'var(--platform-linkedin)']
-
 /** Offline starters from the owner's own pillars, shown only when AI ideas are unavailable. */
 function pillarStarters(pillars: string[], audience: string): PostIdea[] {
   return pillars.slice(0, 3).map((p) => ({
@@ -56,6 +54,7 @@ function pillarStarters(pillars: string[], audience: string): PostIdea[] {
   }))
 }
 
+/** A single quiet line of ideas: three short chips and a refresh. The full brief shows on hover. */
 export function IdeaPills({ ideas, pillars, audience, selectedBrief, onPick }: {
   ideas: ReturnType<typeof useDefaultIdeas>
   pillars: string[]
@@ -67,56 +66,32 @@ export function IdeaPills({ ideas, pillars, audience, selectedBrief, onPick }: {
   const fallback = !!err
   const list: PostIdea[] = fallback ? pillarStarters(pillars, audience) : (ideas.data?.ideas ?? []).slice(0, 3)
   const loading = ideas.isLoading || ideas.isFetching
+  if (!loading && list.length === 0) return null
 
   return (
-    <div aria-label="Suggested ideas" className="space-y-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="eyebrow inline-flex items-center gap-1.5">
-          {fallback ? <Lightbulb className="size-3.5" aria-hidden /> : <Sparkles className="size-3.5 text-brand-ink" aria-hidden />}
-          {fallback ? 'Starters from your pillars' : 'Suggested for you'}
-        </p>
-        <button type="button" onClick={ideas.refresh} disabled={loading}
-          className="inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-caption font-medium text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink disabled:opacity-50">
-          <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} aria-hidden />{fallback ? 'Try AI again' : 'New ideas'}
-        </button>
-      </div>
-
+    <div aria-label="Suggested ideas" className="flex flex-wrap items-center gap-2">
+      <span className="inline-flex items-center gap-1.5 text-caption font-medium text-ink-muted" title={fallback ? (err?.status === 503 ? 'AI is not configured, so these come from your pillars.' : 'AI ideas could not load, so these come from your pillars.') : 'Written by AI from your brand profile, facts and earlier posts. Nothing is saved until you generate.'}>
+        {fallback ? <Lightbulb className="size-3.5" aria-hidden /> : <Sparkles className="size-3.5 text-brand-ink" aria-hidden />}
+        {fallback ? 'From your pillars' : 'Ideas'}
+      </span>
       {loading && list.length === 0 ? (
-        <div className="grid gap-2.5 md:grid-cols-3" aria-busy="true">
-          {[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 rounded-card" />)}
-        </div>
-      ) : list.length === 0 ? (
-        <p className="rounded-card border border-dashed border-line px-4 py-3 text-small text-ink-muted">Add content pillars on the Brand profile page and ideas will appear here.</p>
-      ) : (
-        <ul className="grid gap-2.5 md:grid-cols-3">
-          {list.map((i, n) => {
-            const on = selectedBrief.trim() !== '' && selectedBrief.trim() === i.brief.trim()
-            return (
-              <li key={i.title} className="min-w-0">
-                <button type="button" onClick={() => onPick(i)} aria-pressed={on}
-                  className={cn('group relative flex h-full w-full flex-col overflow-hidden rounded-card border p-3.5 pl-4 text-left shadow-xs transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-sm',
-                    on ? 'border-brand/60 bg-brand-soft/60' : 'border-line bg-surface hover:border-line-strong')}>
-                  <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: ACCENTS[n % ACCENTS.length] }} />
-                  <span className="flex items-center justify-between gap-2">
-                    <span className="truncate rounded-full bg-surface-sunken px-2 py-0.5 text-caption text-ink-muted">{i.pillar || 'Idea'}</span>
-                    <ArrowUpRight className="size-3.5 shrink-0 text-ink-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
-                  </span>
-                  <span className="mt-2 line-clamp-2 text-small font-semibold leading-snug">{i.title}</span>
-                  <span className="mt-1 line-clamp-2 text-caption text-ink-muted">{i.why || i.brief}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+        [0, 1, 2].map((i) => <Skeleton key={i} className="h-8 w-40 rounded-full" />)
+      ) : list.map((i) => {
+        const on = selectedBrief.trim() !== '' && selectedBrief.trim() === i.brief.trim()
+        return (
+          <button key={i.title} type="button" onClick={() => onPick(i)} aria-pressed={on} title={`${i.brief}${i.why ? `
 
-      <p className="text-caption text-ink-muted">
-        {fallback
-          ? `${err?.status === 503 ? 'AI is not configured, so these come straight from your pillars.' : 'AI ideas could not load right now.'} Pick one to fill the brief.`
-          : ideas.data
-            ? `From your brand profile, ${ideas.data.based_on.verified_facts} verified fact(s) and ${ideas.data.based_on.recent_posts} earlier post(s)${ideas.data.based_on.audience_questions ? `, plus ${ideas.data.based_on.audience_questions} audience question(s)` : ''}. Pick one to fill the brief; nothing is saved.`
-            : 'Reading your profile...'}
-      </p>
+${i.why}` : ''}`}
+            className={cn('inline-flex h-8 max-w-[18rem] items-center rounded-full border px-3 text-small transition-colors',
+              on ? 'border-brand/50 bg-brand-soft font-medium text-brand-ink' : 'border-line bg-surface text-ink hover:border-brand/40 hover:bg-brand-soft/40')}>
+            <span className="truncate">{i.title}</span>
+          </button>
+        )
+      })}
+      <button type="button" onClick={ideas.refresh} disabled={loading} aria-label={fallback ? 'Try AI ideas again' : 'Get new ideas'} title={fallback ? 'Try AI ideas again' : 'Get new ideas'}
+        className="grid size-8 place-items-center rounded-full text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink disabled:opacity-50">
+        <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} aria-hidden />
+      </button>
     </div>
   )
 }

@@ -115,6 +115,7 @@ export function VariantEditor({ v, rule, profile, onNext }: { v: Variant; rule: 
   const longest = rule.thread ? Math.max(...body.split('\n---\n').map((p) => p.trim().length)) : body.length
   const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong')
   const locked = v.status === 'publishing' || v.status === 'published'
+  const page = (accounts.data ?? []).filter((a) => a.platform === v.platform).length > 1 ? (accounts.data ?? []).find((a) => a.id === v.social_account_id)?.display_name : ''
 
   const copy = async () => {
     const text = [body, tags.length ? tags.map((t) => `#${t}`).join(' ') : ''].filter(Boolean).join('\n\n')
@@ -128,7 +129,7 @@ export function VariantEditor({ v, rule, profile, onNext }: { v: Variant; rule: 
         <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: PLATFORM_DOT[v.platform] }} />
         <div className="grid gap-4 p-4 pl-5 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-8">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 text-body-lg font-semibold"><span className="size-2.5 rounded-full" style={{ background: PLATFORM_DOT[v.platform] }} aria-hidden />{PLATFORM_LABEL[v.platform]}</span>
+            <span className="inline-flex items-center gap-2 text-body-lg font-semibold"><span className="size-2.5 rounded-full" style={{ background: PLATFORM_DOT[v.platform] }} aria-hidden />{PLATFORM_LABEL[v.platform]}{page && <span className="font-normal text-ink-muted"> · {page}</span>}</span>
             <StatusBadge status={v.status} /><ImportanceBadge importance={v.importance} />
           </div>
           <Stepper status={v.status} />

@@ -49,7 +49,8 @@ export function DecisionPanel({ v, accounts, className, onScheduled }: {
   const mine = accounts.filter((a) => a.platform === v.platform)
   const live = mine.filter((a) => a.mode === 'api' && a.status === 'connected')
   const fallback = mine.filter((a) => a.mode === 'fallback')
-  const chosen = accountId || live[0]?.id || ''
+  // Default to the page the post was written for, then the first connected account.
+  const chosen = accountId || live.find((a) => a.id === v.social_account_id)?.id || live[0]?.id || ''
   const needsApproval = v.requires_approval && v.status !== 'approved'
   const flagged = v.flags.length > 0 || !v.claims_verified
   const blocked = v.problems.length > 0
