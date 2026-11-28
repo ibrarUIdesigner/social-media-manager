@@ -460,3 +460,67 @@ def setup_second(client):
     h = signup(client, "second@example.com")
     wid = client.get("/api/workspaces").json()[0]["id"]
     return {**h, "X-Workspace-Id": wid}
+
+
+# ---- page profile drives ideas and drafts ------------------------------------------------
+def _profile(client, hh, aid, **kw):
+    body = {"audience": "", "pillars": [], "focus": ""} | kw
+    return client.put(f"/api/accounts/{aid}/profile", json=body, headers=hh)
+
+
+def test_page_profile_is_saved_cleaned_and_listed(client, ai):
+    hh = setup(client)
+    wid, page_a, page_b, li = _mk_pages(client, hh)
+    r = _profile(
+        client,
+        hh,
+        page_b,
+        audience="Local shop owners",
+        pillars=[" Tips ", "tips", "Offers", ""],
+        focus="Our retail page",
+    )
+    assert r.status_code == 200
+    out = next(a for a in client.get("/api/accounts", headers=hh).json() if a["id"] == page_b)
+    assert (
+        out["audience"] == "Local shop owners"
+        and out["pillars"] == ["Tips", "Offers"]
+        and out["focus"] == "Our retail page"
+    )
+    other = next(a for a in client.get("/api/accounts", headers=hh).json() if a["id"] == page_a)
+    assert other["audience"] == "" and other["pillars"] == []
+    assert _profile(client, setup_second(client), page_b, audience="x").status_code == 404
+
+
+def test_ideas_and_drafts_use_the_selected_pages_profile(client, ai):
+    hh = setup(client)
+    wid, page_a, page_b, li = _mk_pages(client, hh)
+    _profile(
+        client, hh, page_b, audience="Local shop owners", pillars=["Tips"], focus="Our retail page"
+    )
+    ai.reply = json.dumps(
+        {"ideas": [{"title": "t", "brief": "b", "pillar": "Tips", "why": "w"}] * 3}
+    )
+    r = client.post(
+        "/api/studio/ideas",
+        json={"count": 3, "platforms": ["facebook"], "account_id": page_b},
+        headers=hh,
+    )
+    assert r.status_code == 200
+    sent = ai.calls[-1][1]
+    assert (
+        "ONE specific account" in sent and "Local shop owners" in sent and "Our retail page" in sent
+    )
+    client.post("/api/studio/ideas", json={"count": 3, "platforms": ["facebook"]}, headers=hh)
+    assert "ONE specific account" not in ai.calls[-1][1]  # no page chosen, no page tailoring
+    assert (
+        client.post(
+            "/api/studio/ideas",
+            json={"count": 3, "platforms": ["facebook"], "account_id": "nope"},
+            headers=hh,
+        ).status_code
+        == 422
+    )
+    ai.reply = reply(variant("facebook", "Shop tip of the week."))
+    gen(client, hh, platforms=["facebook"], accounts={"facebook": page_b})
+    drafted = ai.calls[-1][1]
+    assert "audience: Local shop owners" in drafted and "topics: Tips" in drafted

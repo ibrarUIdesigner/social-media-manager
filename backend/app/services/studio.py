@@ -202,6 +202,18 @@ def account_label(a: SocialAccount) -> str:
     return f"{name} ({a.handle})" if a.handle and a.handle != name else name
 
 
+def account_brief(a: SocialAccount) -> str:
+    """Name plus whatever the owner wrote about the page. Only their own words, nothing guessed."""
+    parts = [account_label(a)]
+    if a.audience.strip():
+        parts.append(f"audience: {a.audience.strip()}")
+    if a.pillars:
+        parts.append("topics: " + ", ".join(a.pillars))
+    if a.focus.strip():
+        parts.append(f"about this page: {a.focus.strip()}")
+    return "; ".join(parts)
+
+
 def generate_content(
     db: Session,
     user: User,
@@ -226,7 +238,7 @@ def generate_content(
         audience=audience,
         platforms=platforms,
         instruction=instruction,
-        pages={p: account_label(a) for p, a in accounts.items()},
+        pages={p: account_brief(a) for p, a in accounts.items()},
     )
     res = _call(db, user, ws, provider, f"studio.{mode}", system, prompt)
     gen = parse(res.text, platforms)  # GenerationError propagates; nothing is saved
@@ -283,7 +295,7 @@ def generate_content(
 
 def _page_for(db: Session, v: PostVariant) -> dict[str, str]:
     a = db.get(SocialAccount, v.social_account_id) if v.social_account_id else None
-    return {v.platform: account_label(a)} if a else {}
+    return {v.platform: account_brief(a)} if a else {}
 
 
 def regenerate_variant(

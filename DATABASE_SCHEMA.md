@@ -71,3 +71,7 @@ Alembic, one migration per phase minimum. Each migration is reversible and noted
 
 ## platform_settings (migration 0009)
 App-level integration settings entered in the Accounts page: `key` (PK, a Settings field name such as `x_client_id`), `value` (AES-GCM ciphertext when `is_secret`), `is_secret`, `updated_by`, timestamps. Overrides the matching .env value; removing the row restores it. Global to the installation, not per workspace. `TOKEN_ENCRYPTION_KEY` must stay in .env because it encrypts these secrets.
+
+
+## social_accounts page profile (migration 0010)
+New columns `audience` (text), `pillars` (JSON list), `focus` (text): what a page or profile is about, written by the owner. Studio uses them for that page's ideas, audience, topic chips and drafts. Empty means the brand profile applies.

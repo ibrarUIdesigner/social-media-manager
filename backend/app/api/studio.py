@@ -49,6 +49,7 @@ class IdeasIn(BaseModel):
     count: int = Field(default=5, ge=3, le=8)
     platforms: list[str] = Field(default_factory=list)
     focus: str = Field(default="", max_length=300)
+    account_id: str | None = Field(default=None, max_length=36)
 
 
 @router.post("/studio/ideas")
@@ -61,7 +62,17 @@ def ideas(
     """Topic suggestions only. Nothing is saved; the user turns one into drafts."""
     if any(p not in RULES for p in body.platforms):
         raise HTTPException(422, "Unknown platform")
-    system, prompt, basis = idea_prompts(db, ws, body.count, body.platforms, body.focus)
+    page = ""
+    if body.account_id:
+        acct = db.scalar(
+            select(SocialAccount).where(
+                SocialAccount.id == body.account_id, SocialAccount.workspace_id == ws.id
+            )
+        )
+        if acct is None:
+            raise HTTPException(422, "Unknown account")
+        page = studio.account_brief(acct)
+    system, prompt, basis = idea_prompts(db, ws, body.count, body.platforms, body.focus, page)
     provider = get_ai_provider()
     try:
         res = provider.generate(system, prompt, max_tokens=1500)

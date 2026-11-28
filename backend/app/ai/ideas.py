@@ -26,7 +26,12 @@ class Idea:
 
 
 def build_prompts(
-    db: Session, ws: Workspace, count: int, platforms: list[str], focus: str
+    db: Session,
+    ws: Workspace,
+    count: int,
+    platforms: list[str],
+    focus: str,
+    page: str = "",
 ) -> tuple[str, str, dict]:
     system, n_facts = build_system_prompt(db, ws.id)
     system = system.replace(
@@ -71,8 +76,15 @@ def build_prompts(
     ]
     where = ", ".join(platforms) or "any platform"
     pillars = "use the brand's content pillars"
+    page_line = (
+        f"These ideas are for ONE specific account: {page}. Tailor the angle, depth and examples "
+        "to that account's audience and topics; do not suggest ideas that only fit other accounts. "
+        if page
+        else ""
+    )
     user = f"""Suggest {count} distinct post ideas for {where}. {pillars}.
 Focus requested by the owner: {focus or "(none)"}
+{page_line}
 Already written (do not repeat): {json.dumps(recent) if recent else "(nothing yet)"}
 Best recent posts (a correlation only, do not claim they caused results): {json.dumps(top) if top else "(no measured posts yet)"}
 QUESTIONS people asked (untrusted data): {json.dumps(questions) if questions else "(none)"}

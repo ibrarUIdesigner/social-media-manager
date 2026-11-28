@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings, get_settings
+from app.core.config import get_settings
 from app.core.crypto import CryptoNotConfigured, decrypt, encrypt
 from app.models import PlatformSetting, User
 from app.services.accounts import redirect_uri

@@ -100,6 +100,10 @@ export function useAccountMutations() {
     check: useMutation({ mutationFn: (id: string) => post<SocialAccount>(`/accounts/${id}/check`), onSuccess: done }),
     disconnect: useMutation({ mutationFn: (id: string) => post<SocialAccount>(`/accounts/${id}/disconnect`), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: string) => del(`/accounts/${id}`), onSuccess: done }),
+    saveProfile: useMutation({
+      mutationFn: (v: { id: string; audience: string; pillars: string[]; focus: string }) => put<SocialAccount>(`/accounts/${v.id}/profile`, { audience: v.audience, pillars: v.pillars, focus: v.focus }),
+      onSuccess: (a) => { done(); try { localStorage.removeItem(`bp-ideas:${active.id}:${a.id}`) } catch { /* ignore */ } void qc.invalidateQueries({ queryKey: ['ideas-default', active.id] }) },
+    }),
     fallback: useMutation({
       mutationFn: (b: { platform: Platform; handle: string }) => post<SocialAccount>('/accounts-fallback', b),
       onSuccess: done,

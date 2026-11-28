@@ -146,6 +146,11 @@ class SocialAccount(Base, Timestamps):
     next_allowed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     connected_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     last_checked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # Page/profile details the owner writes, used by Studio ideas and drafts. Platforms do not
+    # give us a reliable audience or topic list, so nothing here is guessed.
+    audience: Mapped[str] = mapped_column(Text, default="", server_default="")
+    pillars: Mapped[list] = mapped_column(JSON, default=list)
+    focus: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
 class AccountToken(Base, Timestamps):

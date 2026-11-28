@@ -101,6 +101,7 @@ export interface SocialAccount {
   id: string; platform: Platform; mode: 'api' | 'fallback'; handle: string; display_name: string
   status: AccountStatus; status_detail: string; capabilities: Record<string, unknown>
   connected_at: string | null; last_checked_at: string | null
+  audience: string; pillars: string[]; focus: string
 }
 export interface PlatformInfo { platform: Platform; label: string; configured: boolean; env_vars: string[] }
 export interface PlatformsResponse { platforms: PlatformInfo[]; encryption_ready: boolean }

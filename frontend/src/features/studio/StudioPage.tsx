@@ -11,6 +11,7 @@ import { cn, timeAgo } from '../../lib/cn'
 import { useAccounts, useContentItem, useContentList, usePlatformRules, useProfile, useFacts, useStudioMutations } from '../../lib/queries'
 import { ImportanceBadge, ALL_PLATFORMS, PLATFORM_DOT, PLATFORM_LABEL } from './badges'
 import { Composer } from './Composer'
+import { PageProfileModal } from './PageProfileModal'
 import { useDefaultIdeas } from './IdeaPills'
 import { VariantEditor } from './VariantEditor'
 
@@ -115,7 +116,7 @@ export function StudioPage() {
   const [composerOpen, setComposerOpen] = useState(true)
   const [acct, setAcct] = useState<Partial<Record<Platform, string>>>({})
 
-  useEffect(() => { if (profile.data && !audience) setAudience(profile.data.audience) }, [profile.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [editPage, setEditPage] = useState<string | null>(null)
   // Other pages launch the studio with context (?brief=&pillar=&platform=&mode=&from=), so insight becomes a draft in one click.
   const qBrief = params.get('brief')
   const qPillar = params.get('pillar')
@@ -143,7 +144,14 @@ export function StudioPage() {
   const available = ALL_PLATFORMS.filter((p) => usable.some((a) => a.platform === p))
   const notConnected = ALL_PLATFORMS.filter((p) => !available.includes(p))
   const platforms = (picked ?? available).filter((p) => available.includes(p))
-  const ideas = useDefaultIdeas(available, !!accounts.data && !!profile.data && !itemId)
+  // The account this post is being written for: the first selected platform with several pages, else the first selected platform.
+  const accountsOf = (pl: Platform) => usable.filter((a) => a.platform === pl)
+  const chosenOf = (pl: Platform) => accountsOf(pl).find((a) => a.id === acct[pl]) ?? accountsOf(pl)[0]
+  const ctxPlatform = platforms.find((pl) => accountsOf(pl).length > 1) ?? platforms[0]
+  const ctxPage = ctxPlatform ? chosenOf(ctxPlatform) ?? null : null
+  const pagePillars = ctxPage?.pillars ?? []
+  const effectivePillars = pagePillars.length ? pagePillars : (profile.data?.pillars ?? [])
+  const ideas = useDefaultIdeas(available, !!accounts.data && !!profile.data && !itemId, ctxPage?.id ?? '')
   const briefRef = useRef<HTMLTextAreaElement>(null)
   const variants = item.data?.variants ?? []
   const activeTab = variants.find((v) => v.platform === tab) ?? variants[0]
@@ -153,6 +161,13 @@ export function StudioPage() {
     const next = order.find((x) => x.status !== 'scheduled' && x.status !== 'published')
     if (next) setTab(next.platform)
   }
+
+  // Selecting another page swaps in its audience and topics; a pillar that page does not use is cleared.
+  const brandAudience = profile.data?.audience ?? ''
+  const pageAudience = ctxPage?.audience ?? ''
+  useEffect(() => { setAudience(pageAudience || brandAudience) }, [ctxPage?.id, pageAudience, brandAudience])
+  const pillarKey = effectivePillars.join('|')
+  useEffect(() => { if (pillar && !effectivePillars.includes(pillar)) setPillar('') }, [pillarKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -230,12 +245,12 @@ export function StudioPage() {
                     </motion.div>
                   ) : (
                     <motion.div key="open" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
-                      <Composer profile={profile.data} rules={rules.data} usable={usable} available={available} notConnected={notConnected}
+                      <Composer profile={profile.data} pillars={effectivePillars} page={ctxPage} onEditPage={() => ctxPage && setEditPage(ctxPage.id)} rules={rules.data} usable={usable} available={available} notConnected={notConnected}
                         platforms={platforms} toggle={toggle} acct={acct} setAcct={(pl, id) => setAcct((m) => ({ ...m, [pl]: id }))}
                         mode={mode} setMode={setMode} brief={brief} setBrief={setBrief} briefRef={briefRef}
                         pillar={pillar} setPillar={setPillar} audience={audience} setAudience={setAudience}
                         instruction={instruction} setInstruction={setInstruction}
-                        ideas={ideas} onPickIdea={(i) => { setBrief(i.brief); setPicked(null); if (i.pillar && profile.data.pillars.includes(i.pillar)) setPillar(i.pillar); briefRef.current?.focus() }}
+                        ideas={ideas} onPickIdea={(i) => { setBrief(i.brief); setPicked(null); if (i.pillar && effectivePillars.includes(i.pillar)) setPillar(i.pillar); briefRef.current?.focus() }}
                         busy={generate.isPending} canCancel={!!itemId} onCancel={() => setComposerOpen(false)} onSubmit={submit} />
                     </motion.div>
                   )}
@@ -315,6 +330,7 @@ export function StudioPage() {
         </div>
 
       </div>
+      <PageProfileModal key={editPage ?? 'none'} account={usable.find((a) => a.id === editPage) ?? null} brandAudience={brandAudience} onClose={() => setEditPage(null)} />
     </div>
   )
 }

@@ -221,6 +221,10 @@ Run read-only against the connected Page. Verified: account check, follower coun
 - Still in `.env`: `TOKEN_ENCRYPTION_KEY` (it encrypts these secrets, so it cannot live in the database), AI keys, SMTP
 - Not verified live: the "Check with Meta" call (checked with a mocked Meta response only); the settings are applied to the running process, so they take effect immediately but a multi-process deployment would need a restart
 
+### Page profiles in Studio (2026-11-28)
+- [x] Per-page profile (audience, topics, what the page is about) on `social_accounts` (migration 0010), `PUT /api/accounts/{id}/profile`; Studio ideas, audience, topic chips and drafts follow the selected page; ideas cached per page; regeneration keeps the page context
+- Not done: pulling a page's About/category from the Graph API (unverified live), per-page brand voice beyond the owner's own text
+
 ### Delivery report — product audit pass
 **Completed:** items above.
 **Files:** `PRODUCT_AUDIT.md`, `PRODUCT_STRATEGY.md`, `UX_IMPROVEMENT_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `backend/app/services/automation.py`, `backend/tests/test_automation.py`, `frontend/src/features/home/{HomePage,CommandCenter,PerformanceDetails}.tsx`, `frontend/src/features/studio/{DecisionPanel,StudioPage,VariantEditor}.tsx`, `frontend/src/features/approvals/ApprovalsPage.tsx`, `frontend/src/features/automation/{StrategistPage,StrategistTab,AutomationPage}.tsx`, `frontend/src/features/inbox/InboxPage.tsx`, `frontend/src/components/shell/{nav.ts,AppShell.tsx}`, `frontend/src/App.tsx`, `frontend/src/lib/api.ts`, `frontend/vite.config.ts`.

@@ -6,22 +6,23 @@ import { cn } from '../../lib/cn'
 import { useWorkspace } from '../../lib/session'
 
 const TTL_MS = 6 * 3600_000 // ideas cost tokens, so they are reused for six hours unless refreshed
-const cacheKey = (ws: string) => `bp-ideas:${ws}`
+const cacheKey = (ws: string, acct = '') => `bp-ideas:${ws}:${acct}`
 
 interface Cached { at: number; data: IdeasResult }
-const readCache = (ws: string): Cached | null => {
+const readCache = (ws: string, acct: string): Cached | null => {
   try {
-    const c = JSON.parse(localStorage.getItem(cacheKey(ws)) ?? 'null') as Cached | null
+    const c = JSON.parse(localStorage.getItem(cacheKey(ws, acct)) ?? 'null') as Cached | null
     return c && Date.now() - c.at < TTL_MS ? c : null
   } catch { return null }
 }
-const writeCache = (ws: string, data: IdeasResult) => { try { localStorage.setItem(cacheKey(ws), JSON.stringify({ at: Date.now(), data })) } catch { /* ignore */ } }
+const writeCache = (ws: string, acct: string, data: IdeasResult) => { try { localStorage.setItem(cacheKey(ws, acct), JSON.stringify({ at: Date.now(), data })) } catch { /* ignore */ } }
 
 /** Three AI ideas on arrival, cached per workspace. A refresh is always an explicit click. */
-export function useDefaultIdeas(platforms: Platform[], enabled: boolean) {
+/** Ideas follow the page being written for: each page keeps its own cached set. */
+export function useDefaultIdeas(platforms: Platform[], enabled: boolean, accountId = '') {
   const { active } = useWorkspace()
   const qc = useQueryClient()
-  const key = ['ideas-default', active.id]
+  const key = ['ideas-default', active.id, accountId]
   const q = useQuery({
     queryKey: key,
     enabled: enabled && platforms.length > 0,
@@ -30,15 +31,15 @@ export function useDefaultIdeas(platforms: Platform[], enabled: boolean) {
     retry: false,
     retryOnMount: false,
     queryFn: async () => {
-      const hit = readCache(active.id)
+      const hit = readCache(active.id, accountId)
       if (hit) return hit.data
-      const data = await post<IdeasResult>('/studio/ideas', { count: 3, platforms, focus: '' })
-      writeCache(active.id, data)
+      const data = await post<IdeasResult>('/studio/ideas', { count: 3, platforms, focus: '', ...(accountId ? { account_id: accountId } : {}) })
+      writeCache(active.id, accountId, data)
       return data
     },
   })
   const refresh = () => {
-    try { localStorage.removeItem(cacheKey(active.id)) } catch { /* ignore */ }
+    try { localStorage.removeItem(cacheKey(active.id, accountId)) } catch { /* ignore */ }
     void qc.invalidateQueries({ queryKey: key })
   }
   return { ...q, refresh }

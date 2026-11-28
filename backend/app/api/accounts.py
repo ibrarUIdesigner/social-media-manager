@@ -15,6 +15,7 @@ from app.models import AccountToken, SocialAccount, User, Workspace
 from app.schemas import (
     ConnectOut,
     FallbackIn,
+    PageProfileIn,
     PlatformOut,
     PlatformsOut,
     SocialAccountOut,
@@ -118,6 +119,29 @@ def disconnect(
     db: Session = Depends(get_db),
 ):
     return svc.disconnect(db, user, _owned(db, ws, account_id))
+
+
+@router.put("/accounts/{account_id}/profile", response_model=SocialAccountOut)
+def save_profile(
+    account_id: str,
+    body: PageProfileIn,
+    ws: Workspace = Depends(current_workspace),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """What this page is about, written by the owner. Used to tailor Studio ideas and drafts."""
+    a = _owned(db, ws, account_id)
+    a.audience = body.audience.strip()
+    a.focus = body.focus.strip()
+    seen: list[str] = []
+    for p in body.pillars:
+        p = p.strip()[:120]
+        if p and p.lower() not in {x.lower() for x in seen}:
+            seen.append(p)
+    a.pillars = seen
+    audit(db, user, ws.id, "account.profile", "social_account", a.id)
+    db.commit()
+    return a
 
 
 @router.delete("/accounts/{account_id}", status_code=204)

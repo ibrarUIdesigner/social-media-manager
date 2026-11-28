@@ -1,4 +1,4 @@
-import { Check, Link2, Sparkles } from 'lucide-react'
+import { Check, Link2, Pencil, Sparkles } from 'lucide-react'
 import type { FormEvent, RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
@@ -27,6 +27,9 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
 
 export interface ComposerProps {
   profile: BrandProfile
+  pillars: string[]
+  page: SocialAccount | null
+  onEditPage: () => void
   rules: Record<Platform, PlatformRule>
   usable: SocialAccount[]
   available: Platform[]
@@ -79,7 +82,7 @@ export function Composer(p: ComposerProps) {
           placeholder={p.mode === 'generate' ? 'A topic, a point of view, or rough notes...' : 'Paste your long post, article or notes here...'}
           className="block min-h-32 w-full resize-y rounded-card border border-line bg-surface px-4 py-3 font-display text-[18px] leading-7 shadow-xs placeholder:text-ink-muted/60 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15" />
         {p.mode === 'generate' && (
-          <IdeaPills ideas={p.ideas} pillars={p.profile.pillars} audience={brandAudience} selectedBrief={p.brief} onPick={p.onPickIdea} />
+          <IdeaPills ideas={p.ideas} pillars={p.pillars} audience={brandAudience} selectedBrief={p.brief} onPick={p.onPickIdea} />
         )}
       </section>
 
@@ -134,14 +137,24 @@ export function Composer(p: ComposerProps) {
 
       {/* Direction */}
       <section className="space-y-4 bg-surface-sunken/40 p-5" aria-label="Direction">
-        <h2 className="text-body-lg font-semibold">Direction</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-body-lg font-semibold">Direction</h2>
+          {p.page && (
+            <button type="button" onClick={p.onEditPage} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-caption transition-colors hover:border-line-strong">
+              <span className="size-2 rounded-full" style={{ background: PLATFORM_DOT[p.page.platform] }} aria-hidden />
+              <span className="font-medium">{pageName(p.page)}</span>
+              <span className="text-ink-muted">{p.page.audience || p.page.pillars.length || p.page.focus ? 'page profile applied' : 'add page profile'}</span>
+              <Pencil className="size-3 text-ink-muted" aria-hidden />
+            </button>
+          )}
+        </div>
         <Row label="Content pillar">
           <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Content pillar">
             <button type="button" role="radio" aria-checked={p.pillar === ''} onClick={() => p.setPillar('')} className={chip(p.pillar === '')}>Any</button>
-            {p.profile.pillars.map((x) => (
+            {p.pillars.map((x) => (
               <button key={x} type="button" role="radio" aria-checked={p.pillar === x} onClick={() => p.setPillar(p.pillar === x ? '' : x)} className={chip(p.pillar === x)}>{x}</button>
             ))}
-            {p.profile.pillars.length === 0 && <Link to="/brand" className="text-small text-brand-ink hover:underline">Add pillars on the Brand profile</Link>}
+            {p.pillars.length === 0 && <Link to="/brand" className="text-small text-brand-ink hover:underline">Add pillars on the Brand profile</Link>}
           </div>
         </Row>
         <Row label="Audience">

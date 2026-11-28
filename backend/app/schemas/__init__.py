@@ -139,6 +139,15 @@ class SocialAccountOut(ORM):
     capabilities: dict
     connected_at: datetime | None
     last_checked_at: datetime | None
+    audience: str = ""
+    pillars: list[str] = []
+    focus: str = ""
+
+
+class PageProfileIn(BaseModel):
+    audience: str = Field(default="", max_length=1000)
+    pillars: list[str] = Field(default_factory=list, max_length=12)
+    focus: str = Field(default="", max_length=1000)
 
 
 class ConnectOut(BaseModel):
