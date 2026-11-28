@@ -1,15 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertTriangle, Check, CheckCircle2, CircleSlash, FileText, KeyRound, RefreshCw, Settings2, ShieldAlert, Trash2, Unplug } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, FileText, KeyRound, RefreshCw, Settings2, ShieldAlert, Trash2, Unplug } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
-import { Card } from '../../components/ui/Card'
 import { Badge, ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { Input } from '../../components/ui/Field'
 import { ConfirmDialog, Modal, ModalActions } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/Toast'
 import { ApiError, type AccountStatus, type Platform, type PlatformInfo, type SocialAccount } from '../../lib/api'
-import { timeAgo } from '../../lib/cn'
+import { cn, timeAgo } from '../../lib/cn'
 import { PLATFORM_DOT } from '../studio/badges'
 import { useAccountMutations, useAccounts, usePlatformConfig, usePlatforms } from '../../lib/queries'
 import { PlatformConfigModal } from './PlatformConfigModal'
@@ -34,6 +33,7 @@ export function AccountsPage() {
   const accounts = useAccounts()
   const config = usePlatformConfig()
   const [setup, setSetup] = useState<string | null>(null)
+  const [open, setOpen] = useState<Record<string, boolean>>({})
   const m = useAccountMutations()
   const toast = useToast()
   const nav = useNavigate()
@@ -83,168 +83,137 @@ export function AccountsPage() {
   const cfg = config.data
   const groupOf = (p: Platform) => cfg?.groups.find((g) => g.platforms.includes(p)) ?? null
   const general = cfg?.groups.find((g) => g.id === 'general') ?? null
-  const stats = [
-    { label: 'Connected', value: all.filter((a) => a.status === 'connected').length, tone: 'text-success-ink' },
-    { label: 'Need attention', value: all.filter((a) => a.status === 'expired' || a.status === 'error').length, tone: 'text-danger-ink' },
-    { label: 'Fallback (manual)', value: all.filter((a) => a.status === 'fallback').length, tone: 'text-ink' },
-  ]
   const ready = (p: Platform) => all.some((a) => a.platform === p && a.status === 'connected' && a.capabilities.can_publish !== false)
   const readyCount = platforms.data.platforms.filter((p) => ready(p.platform)).length
+  const needs = all.filter((a) => a.status === 'expired' || a.status === 'error').length
+  const isOpen = (p: Platform, auto: boolean) => (p in open ? open[p] : auto)
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="eyebrow">Channels</p>
-          <h1 className="mt-1.5 text-display-md">Where your brand publishes</h1>
-          <p className="mt-1.5 max-w-xl text-ink-muted">Set up each platform's app once, then connect the accounts for this workspace. App credentials are entered here and stored encrypted, so you do not need to edit the .env file. Tokens never leave the backend.</p>
-        </div>
-        <dl className="flex divide-x divide-line overflow-hidden rounded-card border border-line bg-surface shadow-xs">
-          {stats.map((s) => (
-            <div key={s.label} className="px-5 py-2.5">
-              <dt className="eyebrow">{s.label}</dt>
-              <dd className={`tabular mt-0.5 font-display text-metric-sm ${s.tone}`}>{s.value}</dd>
-            </div>
-          ))}
-        </dl>
+    <div className="mx-auto max-w-3xl space-y-7">
+      <header>
+        <p className="eyebrow">Channels</p>
+        <h1 className="mt-1.5 text-display-md">Accounts</h1>
+        <p className="mt-2 text-ink-muted">
+          {readyCount === platforms.data.platforms.length ? 'Every platform is ready.' : `${readyCount} of ${platforms.data.platforms.length} platforms ready to publish.`}
+          {needs > 0 && <span className="text-danger-ink"> {needs} {needs === 1 ? 'account needs' : 'accounts need'} attention.</span>}
+          {' '}Add each platform's app credentials here, then connect your account. No .env editing.
+        </p>
       </header>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface px-5 py-3 shadow-xs" role="status">
-        <div className="flex gap-1" aria-hidden>
-          {platforms.data.platforms.map((p) => <span key={p.platform} className="h-2 w-10 rounded-full" style={{ background: ready(p.platform) ? PLATFORM_DOT[p.platform] : 'var(--line)' }} />)}
-        </div>
-        <p className="text-small"><span className="font-semibold">{readyCount} of {platforms.data.platforms.length}</span> platforms ready to publish
-          <span className="text-ink-muted"> · ready means the app is set up and an account is connected</span></p>
-      </div>
-
       {!platforms.data.encryption_ready && (
-        <div role="alert" className="rounded-card border border-warning/40 bg-warning-soft p-3.5 text-warning-ink">
-          <strong>Token encryption is not set up.</strong> Connecting is disabled until <code className="font-mono">TOKEN_ENCRYPTION_KEY</code> is set in <code className="font-mono">backend/.env</code> (see README). It is the one value that has to stay there: it encrypts the credentials you enter here and every connected token. Nothing is stored unencrypted.
+        <div role="alert" className="rounded-card border border-warning/40 bg-warning-soft p-3.5 text-small text-warning-ink">
+          <strong>Token encryption is not set up.</strong> Set <code className="font-mono">TOKEN_ENCRYPTION_KEY</code> in <code className="font-mono">backend/.env</code> (see README) before saving secrets or connecting. It is the one value that stays there: it encrypts everything you enter here.
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        {platforms.data.platforms.map((p) => {
-          const list = accounts.data.filter((a) => a.platform === p.platform)
-          const canConnect = p.configured && platforms.data.encryption_ready
-          const color = PLATFORM_DOT[p.platform]
-          const g = groupOf(p.platform)
-          const shared = !!g && g.platforms.length > 1
-          const steps = [
-            { label: 'App set up', done: p.configured },
-            { label: 'Account connected', done: list.some((a) => a.mode === 'api' && a.status === 'connected') },
-            { label: 'Ready to publish', done: ready(p.platform) },
-          ]
-          const current = steps.findIndex((x) => !x.done)
-          return (
-            <Card key={p.platform} className="flex flex-col overflow-hidden">
-              <div className="relative h-20 overflow-hidden" style={{ background: `linear-gradient(120deg, color-mix(in srgb, ${color} 22%, transparent), color-mix(in srgb, ${color} 4%, transparent))` }}>
-                <span aria-hidden className="absolute -right-3 -top-6 select-none font-display text-[120px] leading-none opacity-[0.10]" style={{ color }}>{p.label[0]}</span>
-                <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: color }} />
-              </div>
-              <div className="-mt-9 flex flex-1 flex-col gap-4 px-5 pb-5">
-                <div className="flex items-end justify-between gap-3">
-                  <div className="flex items-end gap-3">
-                    <span className="grid size-14 place-items-center rounded-2xl border-4 border-surface font-display text-2xl text-white shadow-sm" style={{ background: color }} aria-hidden>{p.label[0]}</span>
-                    <div className="pb-0.5">
-                      <h2 className="text-h2">{p.label}</h2>
-                      <p className="text-caption text-ink-muted">{list.length} {list.length === 1 ? 'account' : 'accounts'}{shared && ' · shares a Meta app'}</p>
-                    </div>
-                  </div>
-                  <Button variant={p.configured ? 'secondary' : 'primary'} className="h-8 shrink-0" icon={<KeyRound className="size-3.5" />} disabled={!g} onClick={() => g && setSetup(g.id)}>
-                    {p.configured ? 'App settings' : 'Set up app'}
-                  </Button>
-                </div>
-
-                <ol className="flex items-center gap-2" aria-label={`${p.label} setup progress`}>
-                  {steps.map((st, i) => (
-                    <li key={st.label} aria-current={i === current ? 'step' : undefined} className="flex flex-1 items-center gap-2 last:flex-none">
-                      <span className={`grid size-5 shrink-0 place-items-center rounded-full border text-[10px] font-semibold ${st.done ? 'border-success bg-success text-white' : i === current ? 'border-brand bg-brand text-brand-on' : 'border-line text-ink-muted'}`}>
-                        {st.done ? <Check className="size-3" aria-hidden /> : i + 1}
+      <section aria-label="Platforms" className="overflow-hidden rounded-card border border-line bg-surface shadow-xs">
+        <ul className="divide-y divide-line">
+          {platforms.data.platforms.map((p) => {
+            const list = accounts.data.filter((a) => a.platform === p.platform)
+            const live = list.filter((a) => a.mode === 'api')
+            const canConnect = p.configured && platforms.data.encryption_ready
+            const color = PLATFORM_DOT[p.platform]
+            const g = groupOf(p.platform)
+            const broken = list.find((a) => a.status === 'expired' || a.status === 'error')
+            const connected = live.find((a) => a.status === 'connected')
+            const open1 = isOpen(p.platform, !!broken)
+            const state = broken ? 'attention' : connected ? 'ready' : p.configured ? 'connect' : 'setup'
+            const line =
+              state === 'attention' ? (broken?.status_detail || `${broken?.handle || broken?.display_name} needs to be reconnected`)
+              : state === 'ready' ? `${connected?.handle || connected?.display_name}${live.length > 1 ? ` and ${live.length - 1} more` : ''} · checked ${connected?.last_checked_at ? timeAgo(connected.last_checked_at) : 'never'}`
+              : state === 'connect' ? 'App is set up. Connect an account to start publishing.'
+              : list.some((a) => a.status === 'fallback') ? 'Manual posting only. Add the app credentials to publish automatically.'
+              : 'App credentials needed before you can connect.'
+            const primary =
+              state === 'attention' ? { label: 'Reconnect', run: () => connect(p.platform), disabled: !canConnect }
+              : state === 'connect' ? { label: 'Connect', run: () => connect(p.platform), disabled: !canConnect }
+              : state === 'setup' ? { label: 'Set up app', run: () => g && setSetup(g.id), disabled: !g }
+              : null
+            return (
+              <li key={p.platform} className="relative">
+                {state === 'attention' && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-danger" />}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-lg font-display text-lg text-white" style={{ background: color }} aria-hidden>{p.label[0]}</span>
+                  <button type="button" aria-expanded={open1} onClick={() => setOpen({ ...open, [p.platform]: !open1 })}
+                    className="group flex min-w-0 flex-1 basis-56 items-center gap-3 text-left">
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="font-display text-[18px] font-medium tracking-tight">{p.label}</span>
+                        <span className={cn('size-2 rounded-full', state === 'ready' ? 'bg-success' : state === 'attention' ? 'bg-danger' : 'bg-line-strong')} aria-hidden />
+                        <span className="text-caption text-ink-muted">{state === 'ready' ? 'Ready' : state === 'attention' ? 'Needs attention' : state === 'connect' ? 'Not connected' : 'Not set up'}</span>
                       </span>
-                      <span className={`text-caption ${i === current ? 'font-semibold' : 'text-ink-muted'}`}>{st.label}</span>
-                      {i < steps.length - 1 && <span aria-hidden className={`h-px flex-1 ${st.done ? 'bg-success/50' : 'bg-line'}`} />}
-                    </li>
-                  ))}
-                </ol>
-
-                <ul className="space-y-2">
-                  <AnimatePresence initial={false}>
-                    {list.map((a) => {
-                      const s = STATUS[a.status]
-                      const busy = busyId === a.id
-                      return (
-                        <motion.li key={a.id} layout initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -16 }}
-                          className="rounded-lg border border-line bg-surface-sunken/50 p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="truncate font-semibold">{a.handle || a.display_name}</p>
-                              <p className="text-caption text-ink-muted">
-                                {a.last_checked_at ? `Checked ${timeAgo(a.last_checked_at)}` : 'Never checked'}
-                                {a.capabilities.can_publish === false && a.mode === 'api' ? ' · cannot publish (missing permission)' : ''}
-                              </p>
-                            </div>
-                            <Badge tone={s.tone} icon={<s.icon className="size-3" aria-hidden />}>{s.label}</Badge>
-                          </div>
-                          {a.status_detail && <p className="mt-2 text-caption text-ink-muted">{a.status_detail}</p>}
-                          <div className="mt-2.5 flex flex-wrap gap-1.5">
-                            {a.mode === 'api' && a.status !== 'disconnected' && (
-                              <Button variant="secondary" className="h-8" loading={busy} icon={<RefreshCw className="size-3.5" />}
-                                onClick={() => { setBusyId(a.id); m.check.mutate(a.id, { onError: fail, onSettled: () => setBusyId(null) }) }}>
-                                Check health
-                              </Button>
-                            )}
-                            {(a.status === 'expired' || a.status === 'disconnected') && canConnect && (
-                              <Button className="h-8" onClick={() => connect(a.platform)}>Reconnect</Button>
-                            )}
-                            {a.mode === 'api' && a.status !== 'disconnected' && (
-                              <Button variant="ghost" className="h-8" icon={<Unplug className="size-3.5" />} onClick={() => setToDisconnect(a)}>Disconnect</Button>
-                            )}
-                            {(a.status === 'disconnected' || a.status === 'fallback') && (
-                              <Button variant="ghost" className="h-8 hover:text-danger" icon={<Trash2 className="size-3.5" />} onClick={() => setToRemove(a)}>Remove</Button>
-                            )}
-                          </div>
-                        </motion.li>
-                      )
-                    })}
-                  </AnimatePresence>
-                  {list.length === 0 && (
-                    <li className="flex items-center gap-2 rounded-lg border border-dashed border-line-strong/50 p-3 text-small text-ink-muted">
-                      <CircleSlash className="size-4 shrink-0" aria-hidden />
-                      {p.configured ? `No ${p.label} account yet. Connect one below.` : `Set up the ${p.label} app first, then connect an account.`}
-                    </li>
-                  )}
-                </ul>
-
-                <p className="text-caption text-ink-muted">{GUIDE[p.platform]}</p>
-
-                <div className="mt-auto flex flex-wrap gap-2 border-t border-line pt-4">
-                  <Button className="flex-1" loading={busyId === p.platform} disabled={!canConnect} onClick={() => connect(p.platform)}>
-                    {list.some((a) => a.mode === 'api') ? 'Connect another' : `Connect ${p.label}`}
-                  </Button>
-                  <Button variant="secondary" onClick={() => setFallbackFor(p)}>Use fallback mode</Button>
+                      <span className="mt-0.5 block truncate text-small text-ink-muted">{line}</span>
+                    </span>
+                    <ChevronDown className={cn('size-4 shrink-0 text-ink-muted transition-transform group-hover:text-ink', open1 && 'rotate-180')} aria-hidden />
+                  </button>
+                  {primary && <Button className="shrink-0" loading={busyId === p.platform} disabled={primary.disabled} onClick={primary.run}>{primary.label}</Button>}
                 </div>
-              </div>
-            </Card>
-          )
-        })}
-      </div>
 
-      {general && (
-        <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <div className="flex items-start gap-3">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-sunken text-ink-muted"><Settings2 className="size-5" aria-hidden /></span>
-            <div>
-              <h2 className="text-h2">Connection settings</h2>
-              <p className="mt-0.5 max-w-xl text-small text-ink-muted">The public addresses platforms use to reach this app: the OAuth callback address and, for Instagram, where it downloads your images.</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {general.fields.map((f) => <Badge key={f.key} tone={f.is_set ? 'green' : 'gray'}>{f.label.replace('Public address for ', '')}: {f.is_set ? 'set' : 'not set'}</Badge>)}
+                <AnimatePresence initial={false}>
+                  {open1 && (
+                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.18 }} className="overflow-hidden">
+                      <div className="space-y-4 border-t border-line bg-surface-sunken/40 px-5 py-4 sm:pl-[4.25rem]">
+                        {list.length > 0 && (
+                          <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+                            {list.map((a) => {
+                              const s = STATUS[a.status]
+                              const busy = busyId === a.id
+                              return (
+                                <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5">
+                                  <div className="min-w-0 flex-1 basis-40">
+                                    <p className="truncate text-small font-medium">{a.handle || a.display_name}</p>
+                                    {(a.status_detail || (a.capabilities.can_publish === false && a.mode === 'api')) && (
+                                      <p className="text-caption text-ink-muted">{a.status_detail || 'Cannot publish: a permission is missing'}</p>
+                                    )}
+                                  </div>
+                                  <Badge tone={s.tone} icon={<s.icon className="size-3" aria-hidden />}>{s.label}</Badge>
+                                  <span className="flex items-center gap-0.5">
+                                    {a.mode === 'api' && a.status !== 'disconnected' && (
+                                      <Button variant="ghost" className="h-8 px-2.5" loading={busy} icon={<RefreshCw className="size-3.5" />}
+                                        onClick={() => { setBusyId(a.id); m.check.mutate(a.id, { onError: fail, onSettled: () => setBusyId(null) }) }}>Check</Button>
+                                    )}
+                                    {(a.status === 'expired' || a.status === 'disconnected') && canConnect && (
+                                      <Button variant="ghost" className="h-8 px-2.5" onClick={() => connect(a.platform)}>Reconnect</Button>
+                                    )}
+                                    {a.mode === 'api' && a.status !== 'disconnected' && (
+                                      <Button variant="ghost" className="h-8 px-2.5" icon={<Unplug className="size-3.5" />} onClick={() => setToDisconnect(a)}>Disconnect</Button>
+                                    )}
+                                    {(a.status === 'disconnected' || a.status === 'fallback') && (
+                                      <Button variant="ghost" className="h-8 px-2.5 hover:text-danger" icon={<Trash2 className="size-3.5" />} onClick={() => setToRemove(a)}>Remove</Button>
+                                    )}
+                                  </span>
+                                </li>
+                              )
+                            })}
+                          </ul>
+                        )}
+                        <p className="text-small text-ink-muted">{GUIDE[p.platform]}</p>
+                        <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+                          {state === 'ready' && <Button variant="secondary" className="h-8" loading={busyId === p.platform} disabled={!canConnect} onClick={() => connect(p.platform)}>Add another account</Button>}
+                          {g && <Button variant="ghost" className="h-8" icon={<KeyRound className="size-3.5" />} onClick={() => setSetup(g.id)}>App credentials{g.platforms.length > 1 ? ' (shared Meta app)' : ''}</Button>}
+                          <Button variant="ghost" className="h-8" icon={<FileText className="size-3.5" />} onClick={() => setFallbackFor(p)}>Manual posting mode</Button>
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </li>
+            )
+          })}
+
+          {general && (
+            <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-surface-sunken text-ink-muted" aria-hidden><Settings2 className="size-5" /></span>
+              <div className="min-w-0 flex-1 basis-56">
+                <p className="font-display text-[18px] font-medium tracking-tight">Connection settings</p>
+                <p className="mt-0.5 text-small text-ink-muted">Public addresses for OAuth callbacks and Instagram media. {general.fields.every((f) => f.is_set) ? 'Both set.' : general.fields.some((f) => f.is_set) ? 'One of two set.' : 'Optional on localhost.'}</p>
               </div>
-            </div>
-          </div>
-          <Button variant="secondary" icon={<KeyRound className="size-4" />} onClick={() => setSetup('general')}>Edit settings</Button>
-        </Card>
-      )}
+              <Button variant="secondary" onClick={() => setSetup('general')}>Edit</Button>
+            </li>
+          )}
+        </ul>
+      </section>
+      <p className="text-caption text-ink-muted">Each workspace keeps its own accounts. App credentials are shared and stored encrypted; tokens never leave the backend.</p>
 
       <PlatformConfigModal key={setup ?? 'none'} group={cfg?.groups.find((g) => g.id === setup) ?? null} encryptionReady={platforms.data.encryption_ready} onClose={() => setSetup(null)} />
 
