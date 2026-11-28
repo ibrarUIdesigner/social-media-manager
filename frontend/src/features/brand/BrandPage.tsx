@@ -24,7 +24,7 @@ export function BrandPage() {
 
   useEffect(() => { if (q.data) setD(toDraft(q.data)) }, [q.data])
 
-  if (q.isError) return <ErrorState message="Could not load the brand profile" onRetry={() => void q.refetch()} />
+  if (q.isError) return <ErrorState message="Could not load the brand profile" error={q.error} onRetry={() => void q.refetch()} />
   if (!q.data || !d) return <div className="space-y-4"><Skeleton className="h-8 w-56" /><Skeleton className="h-96" /></div>
 
   const dirty = JSON.stringify(d) !== JSON.stringify(toDraft(q.data))

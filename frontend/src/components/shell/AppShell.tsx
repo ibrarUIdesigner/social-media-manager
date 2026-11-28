@@ -7,6 +7,7 @@ import { useAutomation } from '../../lib/queries'
 import { useWorkspace } from '../../lib/session'
 import { useTheme } from '../../lib/theme'
 import { Modal } from '../ui/Modal'
+import { ErrorBoundary } from '../ui/States'
 import { Tooltip } from '../ui/Tooltip'
 import { CommandPalette } from './CommandPalette'
 import { NAV } from './nav'
@@ -121,7 +122,7 @@ export function AppShell() {
           <AnimatePresence mode="wait">
             <motion.div key={`${active.id}:${loc.pathname}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }} className="mx-auto max-w-content p-4 sm:p-6 lg:px-8 lg:py-8">
-              <Outlet />
+              <ErrorBoundary resetKey={loc.pathname}><Outlet /></ErrorBoundary>
             </motion.div>
           </AnimatePresence>
         </main>

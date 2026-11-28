@@ -7,11 +7,12 @@ import { Card, PageHeader } from '../../components/ui/Card'
 import { Badge, EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { Tooltip } from '../../components/ui/Tooltip'
 import { useToast } from '../../components/ui/Toast'
-import { type Kpi, type Platform, type PlatformStats, type PostMetricsRow } from '../../lib/api'
+import { type BusinessKpi, type Kpi, type Platform, type PlatformStats, type PostMetricsRow } from '../../lib/api'
 import { cn } from '../../lib/cn'
 import { useBestTimes, useKpiHistory, useOverview, usePostRows, useSync } from '../../lib/queries'
 import { PLATFORM_DOT, PLATFORM_LABEL } from '../studio/badges'
 import { ago, fmtNum, fmtPct, reasonText } from './format'
+import { Kpi as BusinessKpiCard } from '../leads/LeadsPage'
 
 const sel = 'h-9 rounded-input border border-border bg-surface px-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30'
 const SORTS: [string, string][] = [
@@ -207,18 +208,15 @@ function Ranking({ days }: { days: number }) {
 }
 
 // ------------------------------------------------------------------ business / normalized KPIs
-function BusinessView({ kpis, business }: { kpis: Kpi[]; business: Kpi[] }) {
+function BusinessView({ kpis, business }: { kpis: Kpi[]; business: BusinessKpi[] }) {
   const groups: [string, string][] = [['audience', 'Audience'], ['reach', 'Reach'], ['engagement', 'Engagement'], ['activity', 'Activity'], ['quality', 'Data quality']]
   return (
     <div className="space-y-8">
       <section aria-label="Business outcomes">
         <h2 className="mb-1 text-base">Business outcomes</h2>
-        <p className="mb-3 text-sm text-muted">The north star. These come from your own lead and revenue records, which are not built yet, so nothing is estimated.</p>
+        <p className="mb-3 text-sm text-muted">The north star. These come from the leads you record, with the formula and coverage shown. Nothing is estimated. <Link to="/leads" className="font-medium text-accent hover:underline">Open Leads</Link></p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {business.map((b) => (
-            <Card key={b.name} className="p-4"><p className="eyebrow">{b.label}</p>
-              <Tooltip text={b.reason ?? ''}><p className="mt-2 inline-flex items-center gap-1.5 text-muted">Unavailable <Info className="size-3.5" aria-label={b.reason ?? ''} /></p></Tooltip></Card>
-          ))}
+          {business.map((b) => <BusinessKpiCard key={b.name} k={b} />)}
         </div>
       </section>
       {groups.map(([g, title]) => {

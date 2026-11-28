@@ -46,7 +46,7 @@ export function DraftsPage() {
         {filtered && <Button variant="ghost" onClick={() => { setStatus(''); setPlatform(''); setPillar('') }}>Clear filters</Button>}
       </div>
 
-      {q.isError ? <ErrorState message="Could not load drafts" onRetry={() => void q.refetch()} /> : !q.data ? (
+      {q.isError ? <ErrorState message="Could not load drafts" error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? (
         <div className="grid gap-4 md:grid-cols-2"><Skeleton className="h-40" /><Skeleton className="h-40" /></div>
       ) : q.data.length === 0 ? (
         <Card><EmptyState title={filtered ? 'No drafts match these filters' : 'No drafts yet'}

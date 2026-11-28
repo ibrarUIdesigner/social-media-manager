@@ -32,7 +32,7 @@ export function FactsPage() {
     } catch (err) { fail(err) }
   }
 
-  if (q.isError) return <ErrorState message="Could not load facts" onRetry={() => void q.refetch()} />
+  if (q.isError) return <ErrorState message="Could not load facts" error={q.error} onRetry={() => void q.refetch()} />
 
   const list = (q.data ?? []).filter((f) => f.statement.toLowerCase().includes(filter.toLowerCase()))
   const activeCount = (q.data ?? []).filter((f) => f.is_active).length

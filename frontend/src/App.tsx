@@ -1,6 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/shell/AppShell'
-import { ErrorState, Skeleton } from './components/ui/Feedback'
+import { AppSplash, ErrorState, NotFoundState } from './components/ui/States'
 import { AccountsPage } from './features/accounts/AccountsPage'
 import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { ApprovalsPage } from './features/approvals/ApprovalsPage'
@@ -14,6 +14,8 @@ import { DraftsPage } from './features/studio/DraftsPage'
 import { StudioPage } from './features/studio/StudioPage'
 import { FactsPage } from './features/facts/FactsPage'
 import { HomePage } from './features/home/HomePage'
+import { InboxPage } from './features/inbox/InboxPage'
+import { LeadsPage } from './features/leads/LeadsPage'
 import { PlaygroundPage } from './features/playground/PlaygroundPage'
 import { RoadmapPage } from './features/roadmap/RoadmapPage'
 import { ApiError } from './lib/api'
@@ -24,13 +26,13 @@ function Authed() {
   const me = useMe()
   const ws = useWorkspaces(!!me.data)
 
-  if (me.isPending) return <div className="p-8"><Skeleton className="h-8 w-48" /></div>
+  if (me.isPending) return <AppSplash />
   if (me.isError) {
     if (me.error instanceof ApiError && me.error.status === 401) return <Navigate to="/login" replace />
-    return <ErrorState message="Cannot reach the BrandPilot backend. Is it running on port 8000?" onRetry={() => void me.refetch()} />
+    return <div className="app-backdrop grid h-full place-items-center"><ErrorState error={me.error} message={me.error instanceof Error ? me.error.message : 'Cannot reach the BrandPilot backend. Is it running on port 8000?'} onRetry={() => void me.refetch()} /></div>
   }
-  if (ws.isError) return <ErrorState message="Could not load workspaces" onRetry={() => void ws.refetch()} />
-  if (!ws.data) return <div className="p-8"><Skeleton className="h-8 w-48" /></div>
+  if (ws.isError) return <div className="app-backdrop grid h-full place-items-center"><ErrorState error={ws.error} message="Could not load workspaces" onRetry={() => void ws.refetch()} /></div>
+  if (!ws.data) return <AppSplash />
 
   return (
     <WorkspaceProvider user={me.data} workspaces={ws.data}>
@@ -43,6 +45,8 @@ function Authed() {
           <Route path="approvals" element={<ApprovalsPage />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="media" element={<MediaPage />} />
+          <Route path="inbox" element={<InboxPage />} />
+          <Route path="leads" element={<LeadsPage />} />
           <Route path="publishing" element={<PublishingPage />} />
           <Route path="accounts" element={<AccountsPage />} />
           <Route path="brand" element={<BrandPage />} />
@@ -50,7 +54,7 @@ function Authed() {
           <Route path="playground" element={<PlaygroundPage />} />
           <Route path="activity" element={<ActivityPage />} />
           <Route path="roadmap" element={<RoadmapPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundState />} />
         </Route>
       </Routes>
     </WorkspaceProvider>

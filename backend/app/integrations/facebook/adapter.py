@@ -3,15 +3,29 @@ from app.integrations import meta
 from app.integrations.base import (
     AccountInfo,
     AdapterError,
+    InboundMessage,
+    InboxFetch,
     MetricsResult,
     PublishRequest,
     PublishResult,
+    ReplyResult,
+    ReplyTarget,
     TokenSet,
     check,
     http,
 )
 
-SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts"]
+BASE_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts"]
+# Needed only to answer comments. Requested when META_REQUEST_ENGAGEMENT_SCOPES=true.
+ENGAGEMENT_SCOPES = ["pages_manage_engagement"]
+
+
+def scopes() -> list[str]:
+    extra = ENGAGEMENT_SCOPES if get_settings().meta_request_engagement_scopes else []
+    return BASE_SCOPES + extra
+
+
+SCOPES = BASE_SCOPES
 FB_INSIGHTS = {
     "post_impressions": "impressions",
     "post_impressions_unique": "reach",
@@ -24,16 +38,18 @@ class FacebookAdapter:
     label = "Facebook Page"
     uses_pkce = False
     env_vars = ("META_APP_ID", "META_APP_SECRET")
+    read_scopes = ("pages_read_engagement",)
+    reply_scopes = ("pages_manage_engagement",)
 
     def is_configured(self) -> bool:
         s = get_settings()
         return bool(s.meta_app_id and s.meta_app_secret)
 
     def auth_url(self, state: str, redirect_uri: str, code_challenge: str | None) -> str:
-        return meta.dialog_url(SCOPES, state, redirect_uri)
+        return meta.dialog_url(scopes(), state, redirect_uri)
 
     def exchange_code(self, code: str, redirect_uri: str, code_verifier: str | None) -> TokenSet:
-        return meta.exchange(code, redirect_uri, SCOPES)
+        return meta.exchange(code, redirect_uri, scopes())
 
     def refresh(self, token: TokenSet) -> TokenSet:
         return meta.refresh(token)
@@ -142,3 +158,66 @@ class FacebookAdapter:
                 else:
                     out.available[name] = val
         return out
+
+    def fetch_inbox(
+        self, account: AccountInfo, token: TokenSet, post_ids: list[str], cursor: str
+    ) -> InboxFetch:
+        """Comments on the Page's own posts (those published through BrandPilot)."""
+        out = InboxFetch(cursor=cursor)
+        newest = meta.parse_time(cursor)
+        with http() as c:
+            for pid in post_ids:
+                r = c.get(
+                    meta.graph(f"{pid}/comments"),
+                    params={
+                        "fields": "id,message,from{id,name},created_time,parent{id}",
+                        "filter": "stream",
+                        "order": "reverse_chronological",
+                        "limit": 50,
+                        "access_token": token.access_token,
+                    },
+                )
+                if r.status_code == 403:
+                    out.unavailable = "permission"
+                    out.detail = "Facebook refused to share comments for this Page."
+                    out.items = []
+                    return out
+                if r.status_code in (400, 404):
+                    continue  # post deleted or not readable; skip it, keep the rest
+                for cm in check(r, "Facebook comments").get("data", []):
+                    frm = cm.get("from") or {}
+                    if str(frm.get("id", "")) == account.external_id or not cm.get("message"):
+                        continue  # our own replies are not inbox items
+                    created = meta.parse_time(cm.get("created_time"))
+                    out.items.append(
+                        InboundMessage(
+                            kind="comment",
+                            external_id=str(cm["id"]),
+                            parent_external_id=str((cm.get("parent") or {}).get("id") or pid),
+                            author_id=str(frm.get("id", "")),
+                            author_handle=frm.get("name", ""),
+                            author_name=frm.get("name", ""),
+                            body=cm["message"],
+                            created_at=created,
+                        )
+                    )
+                    if created and (newest is None or created > newest):
+                        newest = created
+        if newest:
+            out.cursor = newest.isoformat()
+        return out
+
+    def reply(
+        self, account: AccountInfo, token: TokenSet, target: ReplyTarget, text: str
+    ) -> ReplyResult:
+        with http() as c:
+            data = check(
+                c.post(
+                    meta.graph(f"{target.external_id}/comments"),
+                    data={"message": text, "access_token": token.access_token},
+                ),
+                "Facebook comment reply",
+            )
+        if not data.get("id"):
+            raise AdapterError("Facebook accepted the reply but returned no id", permanent=True)
+        return ReplyResult(id=str(data["id"]))

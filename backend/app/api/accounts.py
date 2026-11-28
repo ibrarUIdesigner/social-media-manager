@@ -144,6 +144,8 @@ def oauth_callback(
     code: str | None = Query(default=None),
     state: str | None = Query(default=None),
     error: str | None = Query(default=None),
+    error_message: str | None = Query(default=None),
+    error_description: str | None = Query(default=None),
     db: Session = Depends(get_db),
     bp_access: str | None = Cookie(default=None),
 ):
@@ -161,8 +163,11 @@ def oauth_callback(
         return RedirectResponse(f"{base}/login", status_code=302)
     if platform not in PLATFORMS:
         return back(error="Unknown platform")
-    if error or not code or not state:
-        return back(error="The platform did not grant access. Nothing was connected.")
+    reason = error_message or error_description
+    if error or reason or not code or not state:
+        # The platform's own explanation (not a secret) makes setup problems diagnosable.
+        detail = f" Platform said: {reason[:200]}" if reason else ""
+        return back(error=f"The platform did not grant access. Nothing was connected.{detail}")
     try:
         saved = svc.complete_callback(db, platform, code, state, user)
     except (svc.ConnectError, CryptoNotConfigured) as exc:

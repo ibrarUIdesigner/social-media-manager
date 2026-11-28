@@ -120,6 +120,7 @@ h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
 }
 .spotlight:hover::before { opacity: 1; }
 
+@keyframes sweep { 0% { left: -40% } 100% { left: 100% } }
 @keyframes shimmer { from { background-position: 200% 0 } to { background-position: -200% 0 } }
 .skeleton {
   background: linear-gradient(90deg, var(--surface-sunken) 30%, color-mix(in srgb, var(--surface) 70%, var(--surface-sunken)) 50%, var(--surface-sunken) 70%);

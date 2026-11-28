@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import accounts, analytics, auth, publishing, studio, workspaces
+from app.api import accounts, analytics, auth, inbox, leads, publishing, studio, workspaces
 from app.core.config import get_settings
 
 
@@ -34,6 +34,9 @@ app.include_router(accounts.callback_router)
 app.include_router(studio.router)
 app.include_router(publishing.router)
 app.include_router(analytics.router)
+app.include_router(inbox.router)
+app.include_router(inbox.replies)
+app.include_router(leads.router)
 app.include_router(publishing.public_router)
 
 

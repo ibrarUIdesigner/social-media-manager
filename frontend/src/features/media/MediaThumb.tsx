@@ -1,4 +1,5 @@
-import { Film } from 'lucide-react'
+import { Film, ImageOff } from 'lucide-react'
+import { useState } from 'react'
 import { cn } from '../../lib/cn'
 
 export const CATEGORY_LABEL: Record<string, string> = {
@@ -29,5 +30,23 @@ export function MediaThumb({ id, mime, alt, className, controls }: {
         </div>
       )
   }
-  return <img src={src} alt={alt} loading="lazy" className={cn('bg-surface-sunken object-cover', className)} />
+  return <ProgressiveImage src={src} alt={alt} className={className} />
+}
+
+/** Shimmer placeholder until the image decodes, then a soft fade-in; broken files get a labelled fallback. */
+function ProgressiveImage({ src, alt, className }: { src: string; alt: string; className?: string }) {
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading')
+  return (
+    <div className={cn('relative overflow-hidden bg-surface-sunken', className)}>
+      {state === 'loading' && <div className="skeleton absolute inset-0" aria-hidden />}
+      {state === 'failed' ? (
+        <div className="absolute inset-0 grid place-items-center p-2 text-center text-caption text-ink-muted">
+          <span><ImageOff className="mx-auto mb-1 size-5" aria-hidden />Preview unavailable</span>
+        </div>
+      ) : (
+        <img src={src} alt={alt} loading="lazy" onLoad={() => setState('ready')} onError={() => setState('failed')}
+          className={cn('size-full transition-[opacity,filter] duration-500', className?.includes('object-contain') ? 'max-h-72 object-contain' : 'object-cover', state === 'ready' ? 'opacity-100 blur-0' : 'opacity-0 blur-md')} />
+      )}
+    </div>
+  )
 }

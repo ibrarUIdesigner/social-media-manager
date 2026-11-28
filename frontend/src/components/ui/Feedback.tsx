@@ -1,7 +1,6 @@
-import { AlertTriangle, Inbox, Info } from 'lucide-react'
+import { Inbox, Info } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
-import { Button } from './Button'
 import { Tooltip } from './Tooltip'
 
 export function Skeleton({ className }: { className?: string }) {
@@ -19,16 +18,7 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
   )
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  return (
-    <div role="alert" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-      <AlertTriangle className="size-6 text-danger" />
-      <p className="font-medium">Something went wrong</p>
-      <p className="max-w-sm text-muted">{message}. Your saved data is not affected.</p>
-      {onRetry && <Button variant="secondary" onClick={onRetry}>Retry</Button>}
-    </div>
-  )
-}
+export { ErrorState } from './States'
 
 const tones = {
   gray: 'bg-surface-sunken text-ink-muted',

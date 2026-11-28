@@ -368,3 +368,124 @@ class KpiSnapshot(Base, Timestamps):
     value: Mapped[float | None] = mapped_column(Float, nullable=True)
     formula_version: Mapped[str] = mapped_column(String(10), default="v1")
     inputs: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class InboxSyncState(Base, Timestamps):
+    """Per-account inbox sync status so the UI can say why nothing arrived."""
+
+    __tablename__ = "inbox_sync_state"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    social_account_id: Mapped[str] = mapped_column(ForeignKey("social_accounts.id"), unique=True)
+    last_synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    cursor: Mapped[str] = mapped_column(String(200), default="")
+    # permission | tier | unsupported | needs_scope | error; empty when the last sync worked
+    unavailable_reason: Mapped[str] = mapped_column(String(24), default="")
+    detail: Mapped[str] = mapped_column(Text, default="")
+    last_new_items: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class InboxItem(Base, Timestamps):
+    """A comment, mention or message someone sent us. `source` is platform (synced through an
+    official API) or manual (logged by the user, for example a DM or an email)."""
+
+    __tablename__ = "inbox_items"
+    __table_args__ = (UniqueConstraint("workspace_id", "platform", "external_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    social_account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("social_accounts.id"), nullable=True, index=True
+    )
+    platform: Mapped[str] = mapped_column(String(16))
+    source: Mapped[str] = mapped_column(String(10), default="platform")  # platform | manual
+    kind: Mapped[str] = mapped_column(String(10), default="comment")  # comment | mention | message
+    external_id: Mapped[str] = mapped_column(String(200))
+    parent_external_id: Mapped[str] = mapped_column(String(200), default="")  # the post or comment
+    post_variant_id: Mapped[str | None] = mapped_column(
+        ForeignKey("post_variants.id"), nullable=True, index=True
+    )
+    author_external_id: Mapped[str] = mapped_column(String(120), default="")
+    author_handle: Mapped[str] = mapped_column(String(160), default="")
+    author_name: Mapped[str] = mapped_column(String(160), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    platform_created_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # new | replied | ignored | resolved
+    status: Mapped[str] = mapped_column(String(10), default="new", index=True)
+    # question | lead_signal | complaint | praise | spam | other
+    intent: Mapped[str] = mapped_column(String(12), default="other")
+    intent_source: Mapped[str] = mapped_column(String(8), default="rules")  # rules | user
+    priority: Mapped[str] = mapped_column(String(8), default="normal")  # normal | high
+    flags: Mapped[list] = mapped_column(JSON, default=list)
+    lead_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    replied_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class Reply(Base, Timestamps):
+    """A reply to an inbox item. Nothing is ever sent without the user approving this exact
+    text; edits reset approval."""
+
+    __tablename__ = "replies"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    inbox_item_id: Mapped[str] = mapped_column(ForeignKey("inbox_items.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    body: Mapped[str] = mapped_column(Text, default="")
+    source: Mapped[str] = mapped_column(String(8), default="user")  # ai | user
+    # draft | approved | sending | sent | failed
+    status: Mapped[str] = mapped_column(String(10), default="draft")
+    importance: Mapped[str] = mapped_column(String(10), default="important")
+    flags: Mapped[list] = mapped_column(JSON, default=list)
+    claims: Mapped[list] = mapped_column(JSON, default=list)
+    acknowledged_flags: Mapped[list] = mapped_column(JSON, default=list)
+    approved_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    sent_via: Mapped[str] = mapped_column(String(10), default="")  # platform | manual
+    platform_reply_id: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    outcome_unknown: Mapped[bool] = mapped_column(Boolean, default=False)
+    ai_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
+    idempotency_key: Mapped[str] = mapped_column(String(36), unique=True, default=_id)
+
+
+class Lead(Base, Timestamps):
+    __tablename__ = "leads"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    name: Mapped[str] = mapped_column(String(160))
+    handle: Mapped[str] = mapped_column(String(160), default="")
+    platform: Mapped[str] = mapped_column(String(16), default="")  # empty = not from a platform
+    company: Mapped[str] = mapped_column(String(160), default="")
+    service_interest: Mapped[str] = mapped_column(String(200), default="")
+    # new | contacted | qualified | proposal | won | lost
+    stage: Mapped[str] = mapped_column(String(10), default="new", index=True)
+    notes: Mapped[str] = mapped_column(Text, default="")
+    value_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    currency: Mapped[str] = mapped_column(String(3), default="USD")
+    next_follow_up_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    lost_reason: Mapped[str] = mapped_column(Text, default="")
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # recorded = the first interaction BrandPilot saw (a comment on one of our posts);
+    # self_reported = you or the lead said how they found you; unknown otherwise.
+    attribution_kind: Mapped[str] = mapped_column(String(14), default="unknown")
+    attribution_channel: Mapped[str] = mapped_column(String(20), default="")
+    attribution_note: Mapped[str] = mapped_column(Text, default="")
+    source_inbox_item_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    source_post_variant_id: Mapped[str | None] = mapped_column(
+        ForeignKey("post_variants.id"), nullable=True, index=True
+    )
+    first_touch_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class LeadEvent(Base):
+    """Append-only history of a lead (stage changes, notes, value edits)."""
+
+    __tablename__ = "lead_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    lead_id: Mapped[str] = mapped_column(ForeignKey("leads.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))  # created | stage | note | value | follow_up
+    from_stage: Mapped[str] = mapped_column(String(10), default="")
+    to_stage: Mapped[str] = mapped_column(String(10), default="")
+    note: Mapped[str] = mapped_column(Text, default="")
+    actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)

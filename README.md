@@ -49,6 +49,14 @@ Without credentials, every platform can still be added in fallback mode (draft a
 - Impressions, reach and views are different measurements and are never added together. Open **How is this calculated?** on any KPI to see its formula, version and inputs.
 - Best-time suggestions only appear after 15 posts with engagement data (5 per time slot), and they show association, not proof.
 
+## Engagement and leads (Phase 6)
+- **Inbox** pulls comments (Facebook, Instagram) and mentions (X) every 30 minutes (`INBOX_INTERVAL_MINUTES`) and on **Sync now**. Only posts published through BrandPilot in the last 14 days are read. LinkedIn comments need LinkedIn's separate approval, and there is no direct message API, so use **Log a message** for DMs and emails.
+- Labels such as "Possible enquiry" come from simple keyword rules. They are guesses; change them if they are wrong. Spam gets no draft.
+- **Suggest a reply** drafts from your brand profile and verified facts. Nothing is sent until you approve the exact text, tick any review flags and press send. BrandPilot only answers people who wrote to you and never starts a conversation. Sending is capped per account per hour (`REPLY_HOURLY_LIMIT`).
+- Comment replies on Meta need extra permissions, so they are off by default. Set `META_REQUEST_ENGAGEMENT_SCOPES=true`, then reconnect the account. Meta review may be required.
+- **Leads** are created by you (from a message or by hand). A lead's source is "first seen" (BrandPilot saw the first message), "reported" (you said how they found you) or unknown. This shows association, not proof a post caused the sale.
+- Revenue only counts won leads that have a source and a deal value you entered. Currencies are never mixed or converted.
+
 ## Tests
 
 ```powershell

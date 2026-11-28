@@ -79,7 +79,49 @@ def pages(token: TokenSet) -> list[dict]:
             ),
             "Meta Pages lookup",
         )
-    return data.get("data", [])
+    found = data.get("data", [])
+    if found:
+        return found
+    return _pages_from_granted_targets(token)
+
+
+def _pages_from_granted_targets(token: TokenSet) -> list[dict]:
+    """Pages owned by a Business Portfolio can be missing from me/accounts even when the user
+    granted them. The token's granular scopes still list the granted Page ids, so look those up
+    directly. Uses an app token only for debug_token; nothing here is logged."""
+    s = get_settings()
+    if not (s.meta_app_id and s.meta_app_secret):
+        return []
+    try:
+        with http() as c:
+            dbg = check(
+                c.get(
+                    graph("debug_token"),
+                    params={
+                        "input_token": token.access_token,
+                        "access_token": f"{s.meta_app_id}|{s.meta_app_secret}",
+                    },
+                ),
+                "Meta token inspection",
+            )
+            ids: list[str] = []
+            for g in (dbg.get("data") or {}).get("granular_scopes") or []:
+                if g.get("scope") in ("pages_show_list", "pages_manage_posts"):
+                    ids += [str(i) for i in g.get("target_ids") or []]
+            out: list[dict] = []
+            for pid in dict.fromkeys(ids):
+                node = c.get(
+                    graph(pid),
+                    params={
+                        "fields": "id,name,access_token,instagram_business_account{id,username}",
+                        "access_token": token.access_token,
+                    },
+                )
+                if node.status_code == 200 and node.json().get("access_token"):
+                    out.append(node.json())
+    except AdapterError:
+        return []
+    return out
 
 
 def verify_node(node_id: str, token: TokenSet) -> None:
@@ -103,3 +145,13 @@ def _insight(c, node_id: str, metric: str, token: str) -> tuple[float | None, st
         return float(data[0]["values"][0]["value"]), None
     except (IndexError, KeyError, TypeError, ValueError):
         return None, "not_yet_available"
+
+
+def parse_time(value: str | None) -> datetime | None:
+    """Graph timestamps look like 2026-11-28T10:00:00+0000."""
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("+0000", "+00:00").replace("Z", "+00:00"))
+    except ValueError:
+        return None

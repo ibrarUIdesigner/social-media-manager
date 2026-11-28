@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
+import { ProgressBar } from '../../components/ui/States'
 import { ApiError, type GenerateRequest, type Platform } from '../../lib/api'
 import { cn } from '../../lib/cn'
 import { useContentItem, usePlatformRules, useProfile, useFacts, useStudioMutations } from '../../lib/queries'
@@ -172,14 +173,24 @@ export function StudioPage() {
         )}
 
         {generate.isPending ? (
-          <Card className="space-y-3 p-6" aria-label="Generating"><Skeleton className="h-6 w-1/3" /><Skeleton className="h-40" /><Skeleton className="h-24" /></Card>
+          <Card className="space-y-4 p-6" aria-label="Generating">
+            <div className="flex items-center gap-3">
+              <span className="grid size-9 place-items-center rounded-full bg-brand-soft text-brand-ink"><Sparkles className="size-4 animate-pulse" aria-hidden /></span>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">Writing {platforms.length} {platforms.length === 1 ? 'draft' : 'drafts'}</p>
+                <p className="truncate text-caption text-ink-muted">{platforms.map((p) => PLATFORM_LABEL[p]).join(' · ')}, then checking every claim against your verified facts</p>
+              </div>
+            </div>
+            <ProgressBar label="Generating drafts" />
+            <Skeleton className="h-40" /><Skeleton className="h-24" />
+          </Card>
         ) : !itemId ? (
           <Card>
             <EmptyState title="Your drafts will appear here"
               body="Write a brief above and pick platforms. You get one editable draft per platform, each with its own length, hashtags, call to action and media guidance, checked against your verified facts." />
           </Card>
         ) : item.isError ? (
-          <ErrorState message="Could not open that draft" onRetry={() => void item.refetch()} />
+          <ErrorState message="Could not open that draft" error={item.error} onRetry={() => void item.refetch()} />
         ) : !item.data ? (
           <Card className="space-y-3 p-6"><Skeleton className="h-6 w-1/3" /><Skeleton className="h-72" /></Card>
         ) : (

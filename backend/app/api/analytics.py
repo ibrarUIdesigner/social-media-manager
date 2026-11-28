@@ -6,6 +6,7 @@ from app.api.deps import csrf_protect, current_user, current_workspace
 from app.core.db import get_db
 from app.models import KpiSnapshot, User, Workspace
 from app.services import analytics as svc
+from app.services import leads as lead_svc
 from app.services.workspaces import audit
 
 router = APIRouter(
@@ -49,7 +50,7 @@ def overview(
         "days": days,
         "last_synced": svc.last_synced(db, ws),
         "kpis": svc.compute_kpis(db, ws, days),
-        "business": svc.business_placeholders(),
+        "business": lead_svc.business_kpis(db, ws, days),
         "followers_series": svc.followers_series(db, ws, days),
         "posts_series": svc.posts_series(db, ws, days),
         "platforms": svc.platform_comparison(db, ws, days),

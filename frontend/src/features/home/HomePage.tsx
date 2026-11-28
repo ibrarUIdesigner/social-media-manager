@@ -14,9 +14,14 @@ import { ago, fmtNum, fmtPct, reasonText } from '../analytics/format'
 import { PLATFORM_LABEL } from '../studio/badges'
 import { addDays, startOfWeek } from '../calendar/dates'
 import { useWorkspace } from '../../lib/session'
+import type { BusinessKpi } from '../../lib/api'
+import { fmtMoney } from '../engagement/shared'
 
 const NO_ACCOUNT = 'No social account is connected yet. Metrics appear after account connection and the first metrics sync.'
-const NO_LEADS = 'Leads and revenue are recorded in the Leads and Revenue modules, which are not built yet. Nothing is estimated.'
+const NO_LEADS = 'Waiting for data. Leads and revenue come from the records you keep on the Leads page. Nothing is estimated.'
+const FALLBACK_BUSINESS: BusinessKpi[] = ['New enquiries', 'Qualified leads', 'Clients acquired', 'Revenue attributed'].map((label) => ({
+  name: label, label, value: null, unit: 'count', formula: '', reason: null, coverage: null,
+}))
 
 /** Charts from the spec. Each shows an honest empty frame until real data exists. */
 const CHARTS = [
@@ -25,8 +30,8 @@ const CHARTS = [
   { id: 'engagement', label: 'Engagement', source: 'per-post metrics sync' },
   { id: 'frequency', label: 'Publishing frequency', source: 'your own publishing history' },
   { id: 'platforms', label: 'Platform comparison', source: 'metrics from two or more connected platforms' },
-  { id: 'enquiries', label: 'Enquiry conversion', source: 'the Leads module' },
-  { id: 'revenue', label: 'Revenue', source: 'the Revenue module' },
+  { id: 'enquiries', label: 'Enquiry conversion', source: 'your lead records (a trend chart is not built yet; totals are in the cards above)' },
+  { id: 'revenue', label: 'Revenue', source: 'deal values you enter on leads (a trend chart is not built yet)' },
 ]
 
 /** Metric definitions differ per platform; never present them as identical. */
@@ -144,14 +149,20 @@ export function HomePage() {
               <p className="mt-2 max-w-md text-small opacity-80">Followers, reach and engagement are supporting metrics. Success is measured here.</p>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              {['New enquiries', 'Qualified leads', 'Clients acquired', 'Revenue attributed'].map((l) => (
-                <Tooltip key={l} text={NO_LEADS}>
-                  <div className="w-full rounded-lg border border-white/15 bg-white/10 p-3.5 backdrop-blur-sm">
-                    <p className="text-label uppercase opacity-75">{l}</p>
-                    <p className="mt-2 inline-flex items-center gap-1.5 text-body-lg opacity-90">Unavailable <Info className="size-3.5" aria-label={NO_LEADS} /></p>
-                  </div>
-                </Tooltip>
-              ))}
+              {(overview.data?.business ?? FALLBACK_BUSINESS).map((b) => {
+                const shown = b.value === null ? null : b.unit === 'count' ? fmtNum(b.value) : fmtMoney(b.value, b.unit)
+                const why = b.reason ?? NO_LEADS
+                return (
+                  <Tooltip key={b.name} text={shown === null ? why : (b.coverage ?? b.formula)}>
+                    <Link to="/leads" className="block w-full rounded-lg border border-white/15 bg-white/10 p-3.5 backdrop-blur-sm transition-colors hover:bg-white/15">
+                      <p className="text-label uppercase opacity-75">{b.label}</p>
+                      {shown !== null ? <p className="tabular mt-2 font-display text-metric-sm">{shown}</p>
+                        : <p className="mt-2 inline-flex items-center gap-1.5 text-body-lg opacity-90">Unavailable <Info className="size-3.5" aria-label={why} /></p>}
+                      {b.coverage && shown !== null && <p className="mt-1 text-caption opacity-75">{b.coverage}</p>}
+                    </Link>
+                  </Tooltip>
+                )
+              })}
             </div>
           </div>
         </div>
@@ -310,7 +321,7 @@ export function HomePage() {
                   <span>{PLATFORM_LABEL[r.platform]}</span>
                   <span className="tabular" title={r.metrics.reach === undefined ? reasonText(r.unavailable.reach) : undefined}>{r.metrics.reach !== undefined ? fmtNum(r.metrics.reach) : <span className="text-ink-muted">Unavailable</span>}</span>
                   <span className="tabular" title={r.derived.engagements === null ? 'No interaction metrics were returned for this post.' : undefined}>{r.derived.engagements !== null ? fmtNum(r.derived.engagements) : <span className="text-ink-muted">Unavailable</span>}</span>
-                  <span className="text-ink-muted" title="Leads are recorded by the Leads module (not built yet).">Unavailable</span>
+                  {r.leads === null ? <span className="text-ink-muted" title="No leads recorded yet. Add leads on the Leads page.">Unavailable</span> : <span className="tabular" title="Leads whose first recorded or reported source was this post. An association, not proof of cause.">{r.leads}</span>}
                 </li>
               ))}
             </ul>

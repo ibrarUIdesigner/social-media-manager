@@ -3,20 +3,34 @@ from app.integrations import meta
 from app.integrations.base import (
     AccountInfo,
     AdapterError,
+    InboundMessage,
+    InboxFetch,
     MetricsResult,
     PublishRequest,
     PublishResult,
+    ReplyResult,
+    ReplyTarget,
     TokenSet,
     check,
     http,
 )
 
-SCOPES = [
+BASE_SCOPES = [
     "instagram_basic",
     "instagram_content_publish",
     "pages_show_list",
     "pages_read_engagement",
 ]
+# Needed to read and answer comments. Requested when META_REQUEST_ENGAGEMENT_SCOPES=true.
+ENGAGEMENT_SCOPES = ["instagram_manage_comments"]
+
+
+def scopes() -> list[str]:
+    extra = ENGAGEMENT_SCOPES if get_settings().meta_request_engagement_scopes else []
+    return BASE_SCOPES + extra
+
+
+SCOPES = BASE_SCOPES
 IG_INSIGHTS = {"reach": "reach", "saved": "saves", "shares": "shares", "views": "views"}
 
 
@@ -25,16 +39,18 @@ class InstagramAdapter:
     label = "Instagram"
     uses_pkce = False
     env_vars = ("META_APP_ID", "META_APP_SECRET")
+    read_scopes = ("instagram_manage_comments",)
+    reply_scopes = ("instagram_manage_comments",)
 
     def is_configured(self) -> bool:
         s = get_settings()
         return bool(s.meta_app_id and s.meta_app_secret)
 
     def auth_url(self, state: str, redirect_uri: str, code_challenge: str | None) -> str:
-        return meta.dialog_url(SCOPES, state, redirect_uri)
+        return meta.dialog_url(scopes(), state, redirect_uri)
 
     def exchange_code(self, code: str, redirect_uri: str, code_verifier: str | None) -> TokenSet:
-        return meta.exchange(code, redirect_uri, SCOPES)
+        return meta.exchange(code, redirect_uri, scopes())
 
     def refresh(self, token: TokenSet) -> TokenSet:
         return meta.refresh(token)
@@ -145,3 +161,67 @@ class InstagramAdapter:
                 else:
                     out.available[name] = val
         return out
+
+    def fetch_inbox(
+        self, account: AccountInfo, token: TokenSet, post_ids: list[str], cursor: str
+    ) -> InboxFetch:
+        """Comments on media published through BrandPilot."""
+        out = InboxFetch(cursor=cursor)
+        newest = meta.parse_time(cursor)
+        with http() as c:
+            for mid in post_ids:
+                r = c.get(
+                    meta.graph(f"{mid}/comments"),
+                    params={
+                        "fields": "id,text,username,timestamp,from{id,username}",
+                        "limit": 50,
+                        "access_token": token.access_token,
+                    },
+                )
+                if r.status_code == 403:
+                    out.unavailable = "permission"
+                    out.detail = "Instagram refused comments (needs instagram_manage_comments)"
+                    out.items = []
+                    return out
+                if r.status_code in (400, 404):
+                    continue
+                for cm in check(r, "Instagram comments").get("data", []):
+                    frm = cm.get("from") or {}
+                    handle = cm.get("username") or frm.get("username", "")
+                    if handle and handle.lower() == account.handle.lstrip("@").lower():
+                        continue  # our own reply
+                    if not cm.get("text"):
+                        continue
+                    created = meta.parse_time(cm.get("timestamp"))
+                    out.items.append(
+                        InboundMessage(
+                            kind="comment",
+                            external_id=str(cm["id"]),
+                            parent_external_id=mid,
+                            author_id=str(frm.get("id", "")),
+                            author_handle=f"@{handle}" if handle else "",
+                            author_name=handle,
+                            body=cm["text"],
+                            created_at=created,
+                        )
+                    )
+                    if created and (newest is None or created > newest):
+                        newest = created
+        if newest:
+            out.cursor = newest.isoformat()
+        return out
+
+    def reply(
+        self, account: AccountInfo, token: TokenSet, target: ReplyTarget, text: str
+    ) -> ReplyResult:
+        with http() as c:
+            data = check(
+                c.post(
+                    meta.graph(f"{target.external_id}/replies"),
+                    data={"message": text, "access_token": token.access_token},
+                ),
+                "Instagram comment reply",
+            )
+        if not data.get("id"):
+            raise AdapterError("Instagram accepted the reply but returned no id", permanent=True)
+        return ReplyResult(id=str(data["id"]))

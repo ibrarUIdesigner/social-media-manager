@@ -14,7 +14,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.crypto import CryptoNotConfigured, decrypt
@@ -25,6 +25,7 @@ from app.models import (
     AccountToken,
     ContentItem,
     KpiSnapshot,
+    Lead,
     MetricGap,
     PostMetricRaw,
     PostVariant,
@@ -155,12 +156,6 @@ KPI_DEFS = {
         "percent",
         "Share of published posts for which a platform returned impressions, reach or views.",
     ),
-}
-BUSINESS_PENDING = {
-    "new_enquiries": "New enquiries",
-    "qualified_leads": "Qualified leads",
-    "clients_acquired": "Clients acquired",
-    "revenue_attributed": "Revenue attributed",
 }
 
 
@@ -648,18 +643,6 @@ def compute_kpis(
     return out
 
 
-def business_placeholders() -> list[dict]:
-    return [
-        {
-            "name": k,
-            "label": v,
-            "value": None,
-            "reason": "Recorded by the Leads and Revenue modules, which are not built yet. Nothing is estimated.",
-        }
-        for k, v in BUSINESS_PENDING.items()
-    ]
-
-
 def snapshot_kpis(db: Session, ws: Workspace, now: datetime) -> None:
     """Persist today's normalized KPIs (30-day window) so trends are kept as history."""
     day = now.strftime("%Y-%m-%d")
@@ -707,6 +690,16 @@ def post_rows(
     ids = [v.id for v, _ in posts]
     latest, when = _latest(db, ids)
     gaps = _gaps(db, ids)
+    # Leads whose first recorded or reported source was this post (association, not cause).
+    # Unavailable (None) until the workspace has any lead at all.
+    tracking = db.scalar(select(func.count()).select_from(Lead).where(Lead.workspace_id == ws.id))
+    lead_counts = dict(
+        db.execute(
+            select(Lead.source_post_variant_id, func.count())
+            .where(Lead.workspace_id == ws.id, Lead.source_post_variant_id.is_not(None))
+            .group_by(Lead.source_post_variant_id)
+        ).all()
+    )
     rows = []
     for v, item in posts:
         m = latest.get(v.id, {})
@@ -727,7 +720,7 @@ def post_rows(
                 "derived": derived,
                 "unavailable": {k: r for k, r in gaps.get(v.id, {}).items() if k not in m},
                 "captured_at": when.get(v.id),
-                "leads": None,
+                "leads": lead_counts.get(v.id, 0) if tracking else None,
             }
         )
 

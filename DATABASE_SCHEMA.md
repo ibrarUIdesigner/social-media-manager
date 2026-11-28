@@ -37,13 +37,14 @@ PostgreSQL. All tables have `id` (UUID, PK), `created_at`, `updated_at`. Workspa
 **kpi_snapshots** (Phase 5: period_days, snapshot_date unique per day, formula_version, inputs jsonb): workspace_id, period_start, period_end, kpi_name, value, formula_version, inputs (jsonb) — normalized KPIs derived from raw tables and leads
 No analytics numbers are inserted by seed data in production.
 
-## Engagement
-**interactions**: social_account_id, post_variant_id (nullable), platform_item_id, kind (`comment`|`message`|`mention`), author_handle, body, received_at, status (`unread`|`read`|`replied`|`archived`), lead_id (nullable)
-**interaction_replies**: interaction_id, body, sent_at, platform_reply_id
+## Engagement (Phase 6)
+**inbox_sync_state**: workspace_id, social_account_id (unique), last_synced_at, cursor, unavailable_reason (`needs_scope`|`permission`|`tier`|`unsupported`|`error`|empty), detail, last_new_items
+**inbox_items**: workspace_id, social_account_id (nullable), platform, source (`platform`|`manual`), kind (`comment`|`mention`|`message`), external_id (unique per workspace and platform), parent_external_id, post_variant_id (nullable), author_external_id, author_handle, author_name, body, platform_created_at, status (`new`|`replied`|`ignored`|`resolved`), intent (`question`|`lead_signal`|`complaint`|`praise`|`spam`|`other`), intent_source (`rules`|`user`), priority (`normal`|`high`), flags (json), lead_id (nullable), replied_at
+**replies**: inbox_item_id, workspace_id, body, source (`ai`|`user`), status (`draft`|`approved`|`sending`|`sent`|`failed`), importance, flags, claims, acknowledged_flags, approved_by, approved_at, sent_via (`platform`|`manual`), platform_reply_id, sent_at, last_error, outcome_unknown, ai_metadata, idempotency_key (unique). Replaces the earlier `interactions` / `interaction_replies` plan.
 
 ## Growth
-**leads**: workspace_id, name, company, contact (jsonb), source_platform, source_post_variant_id (nullable), campaign_id (nullable), stage (`new`|`contacted`|`call_booked`|`proposal`|`won`|`lost`), notes, estimated_value, currency
-**lead_events**: lead_id, type, details (jsonb), occurred_at
+**leads** (Phase 6): workspace_id, name, handle, platform, company, service_interest, stage (`new`|`contacted`|`qualified`|`proposal`|`won`|`lost`), notes, value_amount (nullable, entered by the user), currency, next_follow_up_at, lost_reason, closed_at, attribution_kind (`recorded`|`self_reported`|`unknown`), attribution_channel (`post`|`dm`|`mention`|`referral`|`search`|`other`), attribution_note, source_inbox_item_id, source_post_variant_id, first_touch_at
+**lead_events** (Phase 6, append-only): lead_id, workspace_id, kind (`created`|`stage`|`note`|`value`|`follow_up`), from_stage, to_stage, note, actor_id, created_at
 **campaigns**: workspace_id, name, goal, start_date, end_date, status, target_metric, target_value
 **revenue_entries**: workspace_id, lead_id (nullable), amount, currency, received_at, description, attribution (`social`|`referral`|`other`), source_platform
 **strategist_reports**: workspace_id, generated_at, period, summary, recommendations (jsonb), data_used (jsonb), missing_metrics (jsonb)

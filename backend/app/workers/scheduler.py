@@ -64,6 +64,31 @@ def analytics_tick(now: datetime | None = None) -> dict:
     return totals
 
 
+def inbox_tick(now: datetime | None = None) -> dict:
+    """Pull new comments and mentions for every workspace (read-only against the platforms).
+    It never sends anything; replies always need the user's approval."""
+    from sqlalchemy import select
+
+    from app.models import Workspace
+    from app.services import inbox
+
+    now = now or publishing.now_utc()
+    totals = {"workspaces": 0, "new_items": 0, "errors": 0}
+    with SessionLocal() as db:
+        ids = list(db.scalars(select(Workspace.id)))
+    for wid in ids:
+        try:
+            with SessionLocal() as db:
+                r = inbox.sync_inbox(db, db.get(Workspace, wid), now)
+            totals["workspaces"] += 1
+            totals["new_items"] += r["new_items"]
+            totals["errors"] += len(r["errors"])
+        except Exception:
+            log.exception("inbox sync failed for workspace %s", wid)
+            totals["errors"] += 1
+    return totals
+
+
 def start_scheduler() -> BackgroundScheduler | None:
     s = get_settings()
     if not s.scheduler_enabled:
@@ -84,6 +109,14 @@ def start_scheduler() -> BackgroundScheduler | None:
         max_instances=1,
         coalesce=True,
         id="analytics-tick",
+    )
+    sched.add_job(
+        inbox_tick,
+        "interval",
+        minutes=s.inbox_interval_minutes,
+        max_instances=1,
+        coalesce=True,
+        id="inbox-tick",
     )
     sched.start()
     log.info("Scheduler started (every %ss)", s.scheduler_interval_seconds)

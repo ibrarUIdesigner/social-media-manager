@@ -21,7 +21,7 @@ export function ApprovalsPage() {
     <div className="space-y-5">
       <PageHeader eyebrow="Approvals" title="Your decision queue" subtitle="Review drafts, approve what is ready, then schedule or publish. Nothing is posted until you do."
         actions={q.data && q.data.length > 0 ? <span className="rounded-full bg-surface-sunken px-3 py-1 text-caption text-ink-muted"><span className="tabular font-semibold text-ink">{q.data.length}</span> waiting</span> : undefined} />
-      {q.isError ? <ErrorState message="Could not load the review queue" onRetry={() => void q.refetch()} /> : !q.data || !accounts.data ? (
+      {q.isError ? <ErrorState message="Could not load the review queue" error={q.error} onRetry={() => void q.refetch()} /> : !q.data || !accounts.data ? (
         <div className="space-y-3"><Skeleton className="h-40" /><Skeleton className="h-40" /></div>
       ) : q.data.length === 0 ? (
         <Card><EmptyState title="Nothing waiting" body="Generate drafts in the Content Studio. Drafts that need a decision or a schedule appear here."

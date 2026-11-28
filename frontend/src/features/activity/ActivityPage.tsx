@@ -97,7 +97,7 @@ export function ActivityPage() {
         )}
       </header>
 
-      {q.isError ? <ErrorState message="Could not load activity" onRetry={() => void q.refetch()} /> : !q.data ? <Skeleton className="h-48" /> : q.data.length === 0 ? (
+      {q.isError ? <ErrorState message="Could not load activity" error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <Skeleton className="h-48" /> : q.data.length === 0 ? (
         <Card><EmptyState title="No activity yet" body="Edits to your profile and facts will be recorded here." /></Card>
       ) : (
         <div className="space-y-8">

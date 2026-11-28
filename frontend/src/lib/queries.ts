@@ -5,6 +5,8 @@ import {
   type SocialAccount, type Workspace, type ContentItem, type Variant, type PlatformRule, type GenerateRequest, type AIUsage,
   type MediaAsset, type ReviewEntry, type CalendarEntry, type Attempt, type Automation, upload,
   type AnalyticsOverview, type PostMetricsRow, type BestTimes, type SyncSummary,
+  type InboxItem, type InboxDetail, type InboxSummary, type InboxSyncResult, type InboxStatus, type InboxIntent, type Reply,
+  type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
 } from './api'
 import { useWorkspace } from './session'
 
@@ -162,10 +164,10 @@ export function useMediaMutations() {
   const inv = useInvalidate()
   return {
     upload: useMutation({
-      mutationFn: (v: { file: File; category: string; alt_text: string; tags: string }) => {
+      mutationFn: (v: { file: File; category: string; alt_text: string; tags: string; onProgress?: (f: number) => void }) => {
         const f = new FormData()
         f.append('file', v.file); f.append('category', v.category); f.append('alt_text', v.alt_text); f.append('tags', v.tags)
-        return upload<MediaAsset>('/media', f)
+        return upload<MediaAsset>('/media', f, v.onProgress)
       },
       onSuccess: () => inv('media'),
     }),
@@ -272,4 +274,86 @@ export function useSync() {
       void qc.invalidateQueries({ queryKey: ['audit', active.id] })
     },
   })
+}
+
+// ---------------------------------------------------------------- engagement (inbox, leads)
+export interface InboxFilters { status: string; intent: string; platform: string; q: string }
+
+export function useInbox(f: InboxFilters) {
+  const { active } = useWorkspace()
+  const qs = new URLSearchParams()
+  if (f.status) qs.set('status', f.status)
+  if (f.intent) qs.set('intent', f.intent)
+  if (f.platform) qs.set('platform', f.platform)
+  if (f.q) qs.set('q', f.q)
+  return useQuery({ queryKey: ['inbox', active.id, f], queryFn: () => get<InboxItem[]>(`/inbox?${qs.toString()}`), refetchInterval: 60_000 })
+}
+export function useInboxSummary() {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['inbox-summary', active.id], queryFn: () => get<InboxSummary>('/inbox/summary'), refetchInterval: 60_000 })
+}
+export function useInboxItem(id: string | null) {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['inbox-item', active.id, id], queryFn: () => get<InboxDetail>(`/inbox/${id}`), enabled: !!id })
+}
+
+export function useEngagement() {
+  const { active } = useWorkspace()
+  const qc = useQueryClient()
+  const done = () => {
+    for (const k of ['inbox', 'inbox-summary', 'inbox-item', 'leads', 'lead', 'lead-kpis', 'attribution', 'follow-ups', 'analytics', 'audit'])
+      void qc.invalidateQueries({ queryKey: [k, active.id] })
+  }
+  return {
+    sync: useMutation({ mutationFn: () => post<InboxSyncResult>('/inbox/sync'), onSuccess: done }),
+    log: useMutation({
+      mutationFn: (b: { platform: Platform; kind: string; author_name: string; author_handle: string; body: string }) => post<InboxItem>('/inbox/manual', b),
+      onSuccess: done,
+    }),
+    patchItem: useMutation({ mutationFn: (v: { id: string; status?: InboxStatus; intent?: InboxIntent }) => patch<InboxDetail>(`/inbox/${v.id}`, { status: v.status, intent: v.intent }), onSuccess: done }),
+    suggest: useMutation({ mutationFn: (v: { id: string; instruction: string; replace: boolean }) => post<Reply>(`/inbox/${v.id}/suggest`, { instruction: v.instruction, replace: v.replace }), onSuccess: done }),
+    write: useMutation({ mutationFn: (v: { id: string; body: string }) => post<Reply>(`/inbox/${v.id}/replies`, { body: v.body }), onSuccess: done }),
+    edit: useMutation({ mutationFn: (v: { id: string; body: string }) => put<Reply>(`/replies/${v.id}`, { body: v.body }), onSuccess: done }),
+    remove: useMutation({ mutationFn: (id: string) => del(`/replies/${id}`), onSuccess: done }),
+    approve: useMutation({ mutationFn: (v: { id: string; flags: string[] }) => post<Reply>(`/replies/${v.id}/approve`, { acknowledged_flags: v.flags }), onSuccess: done }),
+    send: useMutation({ mutationFn: (v: { id: string; confirm: boolean }) => post<Reply>(`/replies/${v.id}/send`, { confirm_unknown: v.confirm }), onSettled: done }),
+    markSent: useMutation({ mutationFn: (id: string) => post<Reply>(`/replies/${id}/mark-sent`), onSuccess: done }),
+    toLead: useMutation({ mutationFn: (id: string) => post<{ lead_id: string; created: boolean; stage: LeadStage }>(`/inbox/${id}/lead`), onSuccess: done }),
+  }
+}
+
+export function useLeads() {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['leads', active.id], queryFn: () => get<Lead[]>('/leads') })
+}
+export function useLead(id: string | null) {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['lead', active.id, id], queryFn: () => get<LeadDetail>(`/leads/${id}`), enabled: !!id })
+}
+export function useLeadKpis(days = 30) {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['lead-kpis', active.id, days], queryFn: () => get<LeadKpis>(`/leads/kpis?days=${days}`) })
+}
+export function useAttribution(days = 180) {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['attribution', active.id, days], queryFn: () => get<Attribution>(`/leads/attribution?days=${days}`) })
+}
+export function useFollowUps() {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['follow-ups', active.id], queryFn: () => get<Lead[]>('/leads/follow-ups') })
+}
+
+export function useLeadMutations() {
+  const { active } = useWorkspace()
+  const qc = useQueryClient()
+  const done = () => {
+    for (const k of ['inbox', 'inbox-item', 'leads', 'lead', 'lead-kpis', 'attribution', 'follow-ups', 'analytics', 'audit'])
+      void qc.invalidateQueries({ queryKey: [k, active.id] })
+  }
+  return {
+    create: useMutation({ mutationFn: (b: Partial<Lead> & { name: string; attribution_channel?: LeadChannel | '' }) => post<LeadDetail>('/leads', b), onSuccess: done }),
+    patch: useMutation({ mutationFn: (v: { id: string; body: Record<string, unknown> }) => patch<LeadDetail>(`/leads/${v.id}`, v.body), onSuccess: done }),
+    stage: useMutation({ mutationFn: (v: { id: string; stage: LeadStage; note?: string; lost_reason?: string; value_amount?: number | null }) => post<LeadDetail>(`/leads/${v.id}/stage`, { stage: v.stage, note: v.note ?? '', lost_reason: v.lost_reason ?? '', value_amount: v.value_amount ?? null }), onSuccess: done }),
+    note: useMutation({ mutationFn: (v: { id: string; note: string }) => post<LeadDetail>(`/leads/${v.id}/notes`, { note: v.note }), onSuccess: done }),
+  }
 }

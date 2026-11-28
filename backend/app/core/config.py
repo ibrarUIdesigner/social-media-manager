@@ -58,6 +58,12 @@ class Settings(BaseSettings):
     scheduler_interval_seconds: int = 30
     stuck_publishing_minutes: int = 10
     analytics_interval_minutes: int = 180  # "several times daily"
+    # Engagement (Phase 6)
+    inbox_interval_minutes: int = 30
+    reply_hourly_limit: int = 20  # max replies BrandPilot sends per account per hour
+    # Off by default so existing Meta connections keep working. Turn on, then reconnect,
+    # to request the extra permissions comment replies need (Meta review required).
+    meta_request_engagement_scopes: bool = False
     media_dir: str = ""  # defaults to backend/storage
     # Instagram needs publicly reachable media URLs. Set to your public backend origin
     # (for example an HTTPS tunnel). Blank means Instagram publishing is unavailable.

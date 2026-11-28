@@ -6,6 +6,27 @@ export class ApiError extends Error {
   }
 }
 
+/** Thrown when the request never got a response (offline, backend down, DNS, CORS). */
+export class NetworkError extends ApiError {
+  constructor() {
+    super(0, typeof navigator !== 'undefined' && !navigator.onLine
+      ? "You're offline. Check your connection and try again."
+      : "Can't reach the server. Check your connection and try again.")
+  }
+}
+export type ErrorKind = 'offline' | 'network' | 'auth' | 'forbidden' | 'notfound' | 'server' | 'generic'
+/** Gateway errors mean the backend is down behind the proxy. */
+export const isNetworkError = (e: unknown): boolean => e instanceof ApiError && (e.status === 0 || e.status === 502 || e.status === 504)
+export function errorKind(e: unknown): ErrorKind {
+  if (!(e instanceof ApiError)) return 'generic'
+  if (isNetworkError(e)) return typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'network'
+  if (e.status === 401) return 'auth'
+  if (e.status === 403) return 'forbidden'
+  if (e.status === 404) return 'notfound'
+  if (e.status >= 500) return 'server'
+  return 'generic'
+}
+
 let workspaceId: string | null = null
 export function setActiveWorkspace(id: string | null) {
   workspaceId = id
@@ -31,12 +52,16 @@ async function raw(method: string, path: string, body?: unknown): Promise<Respon
   const headers: Record<string, string> = { 'X-CSRF-Token': csrf() }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (workspaceId) headers['X-Workspace-Id'] = workspaceId
-  return fetch(`/api${path}`, {
-    method,
-    credentials: 'include',
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
+  try {
+    return await fetch(`/api${path}`, {
+      method,
+      credentials: 'include',
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new NetworkError()
+  }
 }
 
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -111,13 +136,24 @@ export interface AIUsage {
   by_feature: { feature: string; calls: number; input_tokens: number; output_tokens: number }[]
 }
 
-export async function upload<T>(path: string, form: FormData): Promise<T> {
-  const headers: Record<string, string> = { 'X-CSRF-Token': csrf() }
-  if (workspaceId) headers['X-Workspace-Id'] = workspaceId
-  const res = await fetch(`/api${path}`, { method: 'POST', credentials: 'include', headers, body: form })
-  const data: unknown = await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(res.status, messageOf(data, `Upload failed (${res.status})`))
-  return data as T
+/** Multipart upload via XHR so the UI can show real byte progress (fetch cannot). */
+export function upload<T>(path: string, form: FormData, onProgress?: (fraction: number) => void): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/api${path}`)
+    xhr.withCredentials = true
+    xhr.setRequestHeader('X-CSRF-Token', csrf())
+    if (workspaceId) xhr.setRequestHeader('X-Workspace-Id', workspaceId)
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total) }
+    xhr.onerror = () => reject(new NetworkError())
+    xhr.onload = () => {
+      let data: unknown = null
+      try { data = JSON.parse(xhr.responseText) } catch { /* non-JSON body */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve(data as T)
+      else reject(new ApiError(xhr.status, messageOf(data, `Upload failed (${xhr.status})`)))
+    }
+    xhr.send(form)
+  })
 }
 
 export type MediaCategory =
@@ -160,7 +196,7 @@ export interface PlatformStats {
   definitions: Record<string, string>
 }
 export interface AnalyticsOverview {
-  days: number; last_synced: string | null; kpis: Kpi[]; business: Kpi[]
+  days: number; last_synced: string | null; kpis: Kpi[]; business: BusinessKpi[]
   followers_series: FollowerPoint[]; posts_series: PostDay[]; platforms: PlatformStats[]
 }
 export interface PostMetricsRow {
@@ -175,3 +211,64 @@ export interface BestTimes {
   days: { label: string; posts: number; avg_engagement_rate: number }[]
 }
 export interface SyncSummary { accounts_synced: number; posts_synced: number; gaps: number; errors: string[]; skipped: string[]; last_synced: string | null }
+
+// ---------------------------------------------------------------- engagement (inbox, leads)
+export interface BusinessKpi {
+  name: string; label: string; value: number | null; unit: string; formula: string
+  reason: string | null; coverage: string | null
+}
+export type InboxIntent = 'question' | 'lead_signal' | 'complaint' | 'praise' | 'spam' | 'other'
+export type InboxStatus = 'new' | 'replied' | 'ignored' | 'resolved'
+export interface PostRef { id: string; title: string; body: string; platform: Platform }
+export interface Reply {
+  id: string; inbox_item_id: string; body: string; source: 'ai' | 'user'
+  status: 'draft' | 'approved' | 'sending' | 'sent' | 'failed'; importance: Importance
+  flags: string[]; claims: Claim[]; acknowledged_flags: string[]; problems: string[]; max_chars: number
+  approved_at: string | null; sent_via: '' | 'platform' | 'manual'; platform_reply_id: string | null
+  sent_at: string | null; last_error: string; outcome_unknown: boolean
+  ai_metadata: { model?: string; needs_human?: boolean; reason?: string }; updated_at: string
+}
+export interface InboxItem {
+  id: string; platform: Platform; account_handle: string | null; source: 'platform' | 'manual'
+  kind: 'comment' | 'mention' | 'message'; author_handle: string; author_name: string; body: string
+  received_at: string; status: InboxStatus; intent: InboxIntent; intent_source: 'rules' | 'user'
+  priority: 'normal' | 'high'; flags: string[]; lead_id: string | null; post: PostRef | null
+  replied_at: string | null; reply: Reply | null
+}
+export interface InboxDetail extends InboxItem { replies: Reply[]; earlier: InboxItem[]; can_send_on_platform: boolean }
+export interface InboxAccountState {
+  account_id: string; platform: Platform; handle: string; status: string; last_synced_at: string | null
+  unavailable_reason: string; detail: string; last_new_items: number
+}
+export interface InboxSummary {
+  open: number; high_priority: number; possible_enquiries: number; spam: number; total: number
+  last_synced: string | null; accounts: InboxAccountState[]
+}
+export interface InboxSyncResult {
+  accounts: number; new_items: number; errors: string[]; skipped: string[]
+  unavailable: { platform: Platform; reason: string; detail: string }[]; last_synced: string | null
+}
+export type LeadStage = 'new' | 'contacted' | 'qualified' | 'proposal' | 'won' | 'lost'
+export type LeadChannel = 'post' | 'dm' | 'mention' | 'referral' | 'search' | 'other'
+export interface LeadEvent { id: string; kind: string; from_stage: string; to_stage: string; note: string; created_at: string }
+export interface Lead {
+  id: string; name: string; handle: string; platform: Platform | ''; company: string; service_interest: string
+  stage: LeadStage; notes: string; value_amount: number | null; currency: string
+  next_follow_up_at: string | null; follow_up_due: boolean; lost_reason: string; closed_at: string | null
+  attribution_kind: 'recorded' | 'self_reported' | 'unknown'; attribution_channel: LeadChannel | ''
+  attribution_note: string; source_post: PostRef | null; source_inbox_item_id: string | null
+  first_touch_at: string | null; created_at: string; updated_at: string
+}
+export interface LeadDetail extends Lead { events: LeadEvent[] }
+export interface FunnelRate { value: number | null; reason: string | null; n: number; of: number }
+export interface LeadKpis {
+  days: number; kpis: BusinessKpi[]
+  funnel: { days: number; counts: Record<LeadStage, number>; total: number; rates: Record<string, FunnelRate> }
+}
+export interface Attribution {
+  days: number; total_leads: number; unknown_source: number; caveat: string; note: string
+  platforms: { platform: Platform | 'other'; leads: number; won: number; won_value: number | null; won_with_value: number }[]
+  channels: { channel: string; leads: number; won: number }[]
+  posts: { variant_id: string; title: string; platform: Platform; pillar: string; leads: number; won: number }[]
+  pillars: { pillar: string; leads: number; won: number }[]
+}

@@ -7,6 +7,7 @@ import { Segmented, SearchInput, Select, controlCls } from '../../components/ui/
 import { Badge, EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { Input, Textarea } from '../../components/ui/Field'
 import { ConfirmDialog, Modal, ModalActions } from '../../components/ui/Modal'
+import { ProgressBar } from '../../components/ui/States'
 import { TagInput } from '../../components/ui/TagInput'
 import { useToast } from '../../components/ui/Toast'
 import { ApiError, type MediaAsset } from '../../lib/api'
@@ -24,7 +25,7 @@ export function MediaPage() {
   const [q, setQ] = useState('')
   const [uploadCat, setUploadCat] = useState('uploaded')
   const [drag, setDrag] = useState(false)
-  const [busy, setBusy] = useState<string[]>([])
+  const [busy, setBusy] = useState<Record<string, number>>({})
   const [open, setOpen] = useState<MediaAsset | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const list = useMedia({ category, kind, q })
@@ -32,14 +33,14 @@ export function MediaPage() {
 
   const send = async (files: FileList | File[]) => {
     for (const file of Array.from(files)) {
-      setBusy((b) => [...b, file.name])
+      setBusy((b) => ({ ...b, [file.name]: 0 }))
       try {
-        await m.upload.mutateAsync({ file, category: uploadCat, alt_text: '', tags: '' })
+        await m.upload.mutateAsync({ file, category: uploadCat, alt_text: '', tags: '', onProgress: (f) => setBusy((b) => ({ ...b, [file.name]: f })) })
         toast.success(`${file.name} uploaded`)
       } catch (e) {
         toast.error(`${file.name}: ${e instanceof ApiError ? e.message : 'upload failed'}`)
       } finally {
-        setBusy((b) => b.filter((n) => n !== file.name))
+        setBusy((b) => { const { [file.name]: _done, ...rest } = b; return rest })
       }
     }
   }
@@ -57,7 +58,17 @@ export function MediaPage() {
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{drag ? 'Release to upload' : 'Drop files here, or choose them'}</p>
             <p className="text-caption text-ink-muted">PNG, JPEG, GIF, WebP up to 10 MB. MP4 or MOV up to 100 MB. Video thumbnails are not generated; the browser previews the file.</p>
-            {busy.length > 0 && <p role="status" className="mt-1 text-small text-brand-ink">Uploading {busy.join(', ')}...</p>}
+            {Object.keys(busy).length > 0 && (
+              <ul role="status" className="mt-2 space-y-1.5">
+                {Object.entries(busy).map(([name, f]) => (
+                  <li key={name} className="flex items-center gap-3 text-caption">
+                    <span className="w-40 truncate">{name}</span>
+                    <ProgressBar className="max-w-48" value={f} label={`Uploading ${name}`} />
+                    <span className="tabular text-ink-muted">{f >= 1 ? 'Processing' : `${Math.round(f * 100)}%`}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Select aria-label="Upload category" className="w-48" value={uploadCat} onChange={(e) => setUploadCat(e.target.value)}>
@@ -80,7 +91,7 @@ export function MediaPage() {
         {filtered && <Button variant="ghost" onClick={() => { setCategory(''); setKind(''); setQ('') }}>Clear filters</Button>}
       </div>
 
-      {list.isError ? <ErrorState message="Could not load media" onRetry={() => void list.refetch()} /> : !list.data ? (
+      {list.isError ? <ErrorState message="Could not load media" error={list.error} onRetry={() => void list.refetch()} /> : !list.data ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="aspect-square" />)}</div>
       ) : list.data.length === 0 ? (
         <Card><EmptyState title={filtered ? 'No files match' : 'No media yet'} body={filtered ? 'Try clearing a filter.' : 'Upload graphics, screenshots or videos to attach to posts.'} /></Card>

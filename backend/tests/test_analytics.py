@@ -299,7 +299,9 @@ def test_kpis_normalised_without_mixing_definitions(client):
     assert k["metric_coverage"]["value"] == pytest.approx(75.0)
     for kpi in k.values():
         assert kpi["formula"] and kpi["formula_version"] == "v1" and "inputs" in kpi
-    assert all(b["value"] is None and "not built" in b["reason"] for b in overview["business"])
+    assert all(
+        b["value"] is None and "Nothing recorded yet" in b["reason"] for b in overview["business"]
+    )
 
 
 def test_kpi_with_no_data_is_null_with_reason_never_zero(client):

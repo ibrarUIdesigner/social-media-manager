@@ -6,9 +6,13 @@ from app.core.config import get_settings
 from app.integrations.base import (
     AccountInfo,
     AdapterError,
+    InboundMessage,
+    InboxFetch,
     MetricsResult,
     PublishRequest,
     PublishResult,
+    ReplyResult,
+    ReplyTarget,
     TokenSet,
     check,
     http,
@@ -34,6 +38,8 @@ class XAdapter:
     label = "X"
     uses_pkce = True
     env_vars = ("X_CLIENT_ID", "X_CLIENT_SECRET")
+    read_scopes = ("tweet.read", "users.read")
+    reply_scopes = ("tweet.write",)
 
     def is_configured(self) -> bool:
         return bool(get_settings().x_client_id)
@@ -183,3 +189,75 @@ class XAdapter:
             else:
                 out.unavailable[name] = "unsupported"
         return out
+
+    def fetch_inbox(
+        self, account: AccountInfo, token: TokenSet, post_ids: list[str], cursor: str
+    ) -> InboxFetch:
+        """Mentions of the account. Reading the mentions timeline needs a paid X API tier."""
+        out = InboxFetch(cursor=cursor)
+        params = {
+            "tweet.fields": "created_at,referenced_tweets,author_id",
+            "expansions": "author_id",
+            "user.fields": "username,name",
+            "max_results": 50,
+        }
+        if cursor:
+            params["since_id"] = cursor
+        with http() as c:
+            r = c.get(
+                f"https://api.x.com/2/users/{account.external_id}/mentions",
+                params=params,
+                headers={"Authorization": f"Bearer {token.access_token}"},
+            )
+        if r.status_code == 403:
+            out.unavailable = "tier"
+            out.detail = "Your X API tier does not include reading mentions."
+            return out
+        data = check(r, "X mentions")
+        users = {u["id"]: u for u in (data.get("includes") or {}).get("users", [])}
+        newest = cursor
+        for t in data.get("data", []):
+            if str(t.get("author_id")) == account.external_id:
+                continue
+            u = users.get(t.get("author_id"), {})
+            parent = next(
+                (x["id"] for x in t.get("referenced_tweets", []) if x.get("type") == "replied_to"),
+                "",
+            )
+            created = None
+            if t.get("created_at"):
+                created = datetime.fromisoformat(t["created_at"].replace("Z", "+00:00"))
+            out.items.append(
+                InboundMessage(
+                    kind="mention",
+                    external_id=str(t["id"]),
+                    parent_external_id=str(parent),
+                    author_id=str(t.get("author_id", "")),
+                    author_handle=f"@{u.get('username', '')}" if u else "",
+                    author_name=u.get("name", ""),
+                    body=t.get("text", ""),
+                    created_at=created,
+                )
+            )
+            if not newest or int(t["id"]) > int(newest):
+                newest = str(t["id"])
+        out.cursor = newest
+        return out
+
+    def reply(
+        self, account: AccountInfo, token: TokenSet, target: ReplyTarget, text: str
+    ) -> ReplyResult:
+        payload = {"text": text, "reply": {"in_reply_to_tweet_id": target.external_id}}
+        with http() as c:
+            data = check(
+                c.post(
+                    TWEETS,
+                    headers={"Authorization": f"Bearer {token.access_token}"},
+                    json=payload,
+                ),
+                "X reply",
+            )
+        try:
+            return ReplyResult(id=str(data["data"]["id"]))
+        except (KeyError, TypeError) as exc:
+            raise AdapterError("X reply returned an unexpected response", permanent=True) from exc

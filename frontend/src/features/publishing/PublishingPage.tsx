@@ -28,7 +28,7 @@ export function PublishingPage() {
   const [confirmResume, setConfirmResume] = useState(false)
   const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong')
 
-  if (auto.isError) return <ErrorState message="Could not load publishing settings" onRetry={() => void auto.refetch()} />
+  if (auto.isError) return <ErrorState message="Could not load publishing settings" error={auto.error} onRetry={() => void auto.refetch()} />
   if (!auto.data) return <div className="space-y-3"><Skeleton className="h-8 w-56" /><Skeleton className="h-32" /><Skeleton className="h-48" /></div>
   const g = auto.data.workspace
   const paused = g.is_paused
@@ -122,7 +122,7 @@ function Queue() {
   return (
     <section aria-label="Queue">
       <h2 className="mb-3 text-h2">Queue</h2>
-      {q.isError ? <ErrorState message="Could not load the queue" onRetry={() => void q.refetch()} /> : !q.data ? <Skeleton className="h-24" /> : q.data.length === 0 ? (
+      {q.isError ? <ErrorState message="Could not load the queue" error={q.error} onRetry={() => void q.refetch()} /> : !q.data ? <Skeleton className="h-24" /> : q.data.length === 0 ? (
         <Card><EmptyState title="Nothing queued" body="Scheduled, publishing and failed posts show here." action={<Link to="/approvals"><Button>Review drafts</Button></Link>} /></Card>
       ) : (
         <ul className="space-y-2">
@@ -165,7 +165,7 @@ function History() {
           <option value="permanent_error">Failed</option><option value="skipped">Skipped</option>
         </Select>
       </div>
-      {h.isError ? <ErrorState message="Could not load history" onRetry={() => void h.refetch()} /> : !h.data ? <Skeleton className="h-32" /> : h.data.length === 0 ? (
+      {h.isError ? <ErrorState message="Could not load history" error={h.error} onRetry={() => void h.refetch()} /> : !h.data ? <Skeleton className="h-32" /> : h.data.length === 0 ? (
         <Card><EmptyState title="No attempts yet" body="Every publishing attempt, successful or not, is recorded here and never deleted." /></Card>
       ) : (
         <Card className="overflow-x-auto">

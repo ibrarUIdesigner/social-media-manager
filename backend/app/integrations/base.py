@@ -79,11 +79,50 @@ class MetricsResult:
     unavailable: dict[str, str] = field(default_factory=dict)
 
 
+@dataclass
+class InboundMessage:
+    """One comment, mention or message addressed to the account."""
+
+    kind: str  # comment | mention | message
+    external_id: str
+    parent_external_id: str  # the post (or comment) it is attached to; empty if none
+    author_id: str
+    author_handle: str
+    author_name: str
+    body: str
+    created_at: datetime | None = None
+
+
+@dataclass
+class InboxFetch:
+    """`unavailable` is set (with a reason such as permission or tier) when the platform will
+    not let us read engagement; items is then empty and nothing is guessed."""
+
+    items: list[InboundMessage] = field(default_factory=list)
+    cursor: str = ""
+    unavailable: str = ""
+    detail: str = ""
+
+
+@dataclass
+class ReplyTarget:
+    kind: str
+    external_id: str  # what we reply to (a comment id or tweet id)
+    parent_external_id: str = ""
+
+
+@dataclass
+class ReplyResult:
+    id: str
+
+
 class PlatformAdapter(Protocol):
     platform: str
     label: str
     uses_pkce: bool
     env_vars: tuple[str, ...]  # shown to the user when the platform is not configured
+    read_scopes: tuple[str, ...]  # OAuth scopes needed to read comments / mentions
+    reply_scopes: tuple[str, ...]  # OAuth scopes needed to answer them
 
     def is_configured(self) -> bool: ...
     def auth_url(self, state: str, redirect_uri: str, code_challenge: str | None) -> str: ...
@@ -100,6 +139,12 @@ class PlatformAdapter(Protocol):
     def fetch_post_metrics(
         self, account: AccountInfo, token: TokenSet, post_id: str
     ) -> MetricsResult: ...
+    def fetch_inbox(
+        self, account: AccountInfo, token: TokenSet, post_ids: list[str], cursor: str
+    ) -> InboxFetch: ...
+    def reply(
+        self, account: AccountInfo, token: TokenSet, target: ReplyTarget, text: str
+    ) -> ReplyResult: ...
 
 
 # Tests replace this to serve recorded fixtures through httpx.MockTransport.

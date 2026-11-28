@@ -6,9 +6,12 @@ from app.core.config import get_settings
 from app.integrations.base import (
     AccountInfo,
     AdapterError,
+    InboxFetch,
     MetricsResult,
     PublishRequest,
     PublishResult,
+    ReplyResult,
+    ReplyTarget,
     TokenSet,
     check,
     http,
@@ -181,4 +184,26 @@ class LinkedInAdapter:
                 m: "permission"
                 for m in ("impressions", "reach", "likes", "comments", "shares", "link_clicks")
             }
+        )
+
+    read_scopes: tuple[str, ...] = ()
+    reply_scopes: tuple[str, ...] = ()
+
+    def fetch_inbox(
+        self, account: AccountInfo, token: TokenSet, post_ids: list[str], cursor: str
+    ) -> InboxFetch:
+        # Reading comments needs LinkedIn's Community Management API, which requires separate
+        # approval. We do not call restricted endpoints.
+        return InboxFetch(
+            unavailable="permission",
+            detail="LinkedIn comments need Community Management API approval.",
+        )
+
+    def reply(
+        self, account: AccountInfo, token: TokenSet, target: ReplyTarget, text: str
+    ) -> ReplyResult:
+        raise AdapterError(
+            "Replying on LinkedIn needs Community Management API approval. Reply on LinkedIn "
+            "yourself, then mark it as sent here.",
+            permanent=True,
         )
