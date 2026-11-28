@@ -4,12 +4,10 @@ import { Segmented } from '../../components/ui/Controls'
 import { AutoPublishTab } from './AutoPublishTab'
 import { PlanTab } from './PlanTab'
 import { ReportsTab } from './ReportsTab'
-import { StrategistTab } from './StrategistTab'
 
 const TABS = [
   { value: 'today', label: 'Today' },
   { value: 'auto', label: 'Auto-publish' },
-  { value: 'strategist', label: 'AI strategist' },
   { value: 'reports', label: 'Email report' },
 ] as const
 type Tab = (typeof TABS)[number]['value']
@@ -26,7 +24,6 @@ export function AutomationPage() {
       <Segmented name="automation-tab" label="Automation view" value={tab} onChange={setTab} options={TABS} />
       {tab === 'today' && <PlanTab />}
       {tab === 'auto' && <AutoPublishTab />}
-      {tab === 'strategist' && <StrategistTab />}
       {tab === 'reports' && <ReportsTab />}
     </div>
   )

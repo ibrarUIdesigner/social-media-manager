@@ -40,7 +40,7 @@ Platform accents are used only for small identifying badges: LinkedIn blue, X ne
 - Breakpoints: 640 / 1024 / 1280.
 
 ## 5. Navigation
-Home, Content Studio, Calendar, Media, Approvals, Publishing, Analytics, Inbox, Leads, Campaigns, Strategist, Revenue, Reports, Settings (Brand profile, Accounts, Automation, Account).
+Grouped by the daily loop: Today (Command Center, Analytics), Create (Content Studio, Drafts, Calendar, Media), Publish (Approvals, Publishing), Engage (Inbox, Leads), Grow (Strategist, Automation), Setup (Accounts, Brand profile, Verified facts), System. Campaigns and Revenue are not built yet.
 
 ## 6. Component library (`components/ui`)
 Button (primary, secondary, ghost, danger; loading state), IconButton, Input, Textarea, Select, Combobox, Checkbox, Switch, Tabs, Card, Badge/StatusPill, Tooltip, Dropdown menu, Modal, Sheet, Toast, Table (sortable, empty state), Skeleton, EmptyState, ErrorState, ConfirmDialog, DatePicker/TimePicker, MetricCard (supports "Unavailable" state), PlatformBadge, PostPreview (per-platform rendering), Calendar grid.
@@ -66,7 +66,7 @@ Draft (gray), Needs review (amber), Approved (blue), Scheduled (indigo), Publish
 - Touch targets at least 40px on mobile.
 
 ## 11. Key screen notes
-- **Home:** today's schedule, items needing approval, automation status, a few real KPIs (each with data-freshness timestamp), next-best-action from the Strategist.
+- **Home (Command Center):** Needs you, Create next, This week strip, business tiles, Opportunities, What is working, and a collapsed Performance details section. Every item links to the action that resolves it.
 - **Content Studio:** left brief panel (pillar, platform, goal), right per-platform draft tabs with live preview, claim-check panel showing which facts were used.
 - **Calendar:** month/week toggle, drag to reschedule, platform filter, status colors.
 - **Analytics:** top toggle "Platform metrics" vs "Business KPIs"; missing metrics clearly marked.

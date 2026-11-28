@@ -16,6 +16,8 @@ from app.integrations.base import set_transport
 from app.models import (
     Approval,
     AuditLog,
+    BrandProfile,
+    ContentItem,
     InboxItem,
     Lead,
     PostMetricRaw,
@@ -454,6 +456,112 @@ def test_plan_shows_scheduled_today(client):
     )
     items = client.get("/api/plan/today", headers=hh).json()["items"]
     assert any(i["kind"] == "scheduled" for i in items)
+
+
+def test_plan_flags_approved_posts_that_are_not_scheduled(client):
+    hh, wid, acct = fb(client)
+    resume(client, hh)
+    mk_variant(wid, "facebook", status="approved", social_account_id=acct)
+    scheduled_at = datetime.now(UTC) + timedelta(days=1)
+    mk_variant(
+        wid, "facebook", status="approved", social_account_id=acct, scheduled_for=scheduled_at
+    )
+    items = client.get("/api/plan/today", headers=hh).json()["items"]
+    ready = [i for i in items if i["kind"] == "ready_to_schedule"]
+    assert len(ready) == 1 and ready[0]["title"].startswith("1 approved post")
+    assert ready[0]["link"] == "/approvals"
+
+
+def test_plan_flags_new_leads_left_uncontacted(client):
+    hh, wid, acct = fb(client)
+    with SessionLocal() as db:
+        db.add(
+            Lead(
+                workspace_id=wid,
+                name="Old",
+                stage="new",
+                created_at=datetime.now(UTC) - timedelta(days=5),
+            )
+        )
+        db.add(Lead(workspace_id=wid, name="Fresh", stage="new"))
+        db.add(
+            Lead(
+                workspace_id=wid,
+                name="Moved",
+                stage="contacted",
+                created_at=datetime.now(UTC) - timedelta(days=9),
+            )
+        )
+        db.commit()
+    items = client.get("/api/plan/today", headers=hh).json()["items"]
+    stale = [i for i in items if i["kind"] == "new_leads"]
+    assert len(stale) == 1 and stale[0]["title"].startswith("1 new lead ")
+
+
+def test_create_next_reports_weekly_cadence_without_making_the_day_busy(client):
+    hh, wid, acct = fb(client)
+    resume(client, hh)
+    published(wid, "facebook", acct, "fbpost-1", 5)
+    plan = client.get("/api/plan/today", headers=hh).json()
+    assert [i["kind"] for i in plan["items"]] == ["clear"]  # growth nudges are not urgent
+    cadence = [i for i in plan["create_next"] if i["kind"] == "cadence"]
+    assert len(cadence) == 1
+    assert cadence[0]["title"].startswith("Facebook: 1 of 4")
+    assert cadence[0]["link"] == "/studio?platform=facebook"
+    for n in range(2, 5):
+        published(wid, "facebook", acct, f"fbpost-{n}", 5 + n)
+    plan = client.get("/api/plan/today", headers=hh).json()
+    assert not [i for i in plan["create_next"] if i["kind"] == "cadence"]
+
+
+def test_create_next_counts_scheduled_posts_in_the_next_week(client):
+    hh, wid, acct = fb(client)
+    resume(client, hh)
+    for n in range(4):
+        mk_variant(
+            wid,
+            "facebook",
+            status="scheduled",
+            social_account_id=acct,
+            scheduled_for=datetime.now(UTC) + timedelta(days=n + 1),
+        )
+    mk_variant(
+        wid,
+        "facebook",
+        status="scheduled",
+        social_account_id=acct,
+        scheduled_for=datetime.now(UTC) + timedelta(days=20),
+    )  # outside the week
+    plan = client.get("/api/plan/today", headers=hh).json()
+    assert not [i for i in plan["create_next"] if i["kind"] == "cadence"]
+
+
+def test_create_next_names_a_pillar_with_no_posts_only_with_enough_history(client):
+    hh, wid, acct = fb(client)
+    resume(client, hh)
+    with SessionLocal() as db:
+        prof = db.scalar(select(BrandProfile).where(BrandProfile.workspace_id == wid))
+        prof.pillars = ["AI automation", "Build in public"]
+        db.commit()
+
+    def tag(vid, pillar):
+        with SessionLocal() as db:
+            v = db.get(PostVariant, vid)
+            db.get(ContentItem, v.content_item_id).pillar = pillar
+            db.commit()
+
+    for n in range(2):
+        tag(published(wid, "facebook", acct, f"p{n}", 24 * n + 2), "AI automation")
+    plan = client.get("/api/plan/today", headers=hh).json()
+    assert not [i for i in plan["create_next"] if i["kind"] == "pillar_gap"]  # only 2 posts
+    tag(published(wid, "facebook", acct, "p9", 40), "AI automation")
+    gaps = [
+        i
+        for i in client.get("/api/plan/today", headers=hh).json()["create_next"]
+        if i["kind"] == "pillar_gap"
+    ]
+    assert len(gaps) == 1 and "Build in public" in gaps[0]["title"]
+    assert gaps[0]["link"] == "/studio?pillar=Build%20in%20public"
 
 
 # ================================================================== tick

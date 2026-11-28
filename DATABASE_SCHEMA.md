@@ -18,7 +18,7 @@ PostgreSQL. All tables have `id` (UUID, PK), `created_at`, `updated_at`. Workspa
 ## Content
 **content_ideas**: workspace_id, source_type, source_url, title, summary, fetched_at, score, status (`new`|`used`|`dismissed`)
 **ai_usage**: workspace_id, user_id, feature, provider, model, prompt_version, input_tokens, output_tokens, cost_usd (null unless prices configured), ok
-**content_items**: workspace_id, title, pillar, source_idea_id (nullable), campaign_id (nullable), brief, mode (`generate`|`repurpose`), target_audience, importance (`routine`|`important`|`sensitive`), created_by (`user`|`ai`)
+**content_items**: workspace_id, title, pillar, source_idea_id (nullable), campaign_id (nullable), brief, mode (`generate`|`repurpose`), target_audience, importance (`routine`|`important`|`sensitive`), created_by (`user`|`ai`), archived (bool, hides published content from Drafts; set instead of deleting)
 **post_variants**: content_item_id, social_account_id, body, hashtags (jsonb), status (`draft`|`needs_review`|`approved`|`scheduled`|`publishing`|`published`|`failed`|`cancelled`), scheduled_for, cta, media_suggestion, importance, flags (jsonb review reasons), ai_metadata (jsonb: provider, model, prompt_version, tokens), claims (jsonb: text, fact_id, verified), claims_verified (bool), requires_approval (bool), platform_post_id (nullable), published_at, idempotency_key (unique)
 **post_variants publishing columns**: platform_post_id (set once, never republished), published_at, next_attempt_at, attempt_count, last_error, publish_progress (jsonb, ids already posted so threads resume)
 **variant_media**: post_variant_id, media_id, position

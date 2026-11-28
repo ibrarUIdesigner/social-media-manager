@@ -25,6 +25,7 @@ class RawVariant:
     hashtags: list[str] = field(default_factory=list)
     cta: str = ""
     media_suggestion: str = ""
+    image_prompt: str = ""  # ready-to-paste text-to-image prompt (stored in ai_metadata)
     claims: list[dict] = field(default_factory=list)  # {text, fact}
 
 
@@ -97,8 +98,15 @@ Return ONLY a JSON object, no prose, in this shape:
     "hashtags": ["without the # sign"],
     "cta": "the call to action used, or empty",
     "media_suggestion": "what image/carousel/video to attach, or empty",
+    "image_prompt": "a ready-to-paste prompt for a text-to-image model that makes the visual for THIS post",
     "claims": [{{"text": "factual statement about the brand", "fact": "F1 or null"}}]}}]}}
-Include exactly one variant per requested platform."""
+Include exactly one variant per requested platform.
+image_prompt rules: one self-contained paragraph (40-90 words) in English with subject, scene or
+composition, art style, lighting, colour palette and mood, plus the aspect ratio that suits the
+platform (1:1 or 4:5 for feed images, 16:9 for X and LinkedIn link-style images, 9:16 for Reels
+and Stories). No text, logos, watermarks or real people's faces in the image; if text is needed
+say it will be added afterwards. Never depict fake client results, charts with numbers or
+testimonials."""
     return system, user, refs
 
 
@@ -152,6 +160,7 @@ def parse(raw: str, platforms: list[str]) -> Generated:
             hashtags=_clean_tags(it.get("hashtags")),
             cta=str(it.get("cta") or "").strip(),
             media_suggestion=str(it.get("media_suggestion") or "").strip(),
+            image_prompt=str(it.get("image_prompt") or "").strip()[:1500],
             claims=claims,
         )
     if not found:

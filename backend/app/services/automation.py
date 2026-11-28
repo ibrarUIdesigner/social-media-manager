@@ -11,6 +11,7 @@ Safety rules (AGENTS.md):
 
 import logging
 from datetime import UTC, datetime, timedelta
+from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select, update
@@ -19,8 +20,10 @@ from sqlalchemy.orm import Session
 from app.models import (
     Approval,
     AuditLog,
+    BrandProfile,
     ContentItem,
     InboxItem,
+    Lead,
     PostVariant,
     SocialAccount,
     User,
@@ -33,7 +36,20 @@ from app.services.workspaces import audit
 
 log = logging.getLogger("brandpilot.automation")
 PLATFORMS = ("linkedin", "x", "facebook", "instagram")
+_LABELS = {"linkedin": "LinkedIn", "x": "X", "facebook": "Facebook", "instagram": "Instagram"}
+
+
+def _label(platform: str) -> str:
+    return _LABELS.get(platform, platform.title())
+
+
 SCHEDULE_DELAY = timedelta(minutes=2)
+# Posting-consistency goal from the PRD (success metrics): at least 4 posts a week per
+# active platform. It is a goal the owner set, not a platform capability.
+WEEKLY_POST_TARGET = 4
+PILLAR_WINDOW_DAYS = 30
+MIN_POSTS_FOR_PILLAR_BALANCE = 3
+NEW_LEAD_STALE_DAYS = 2
 
 
 class AutomationError(Exception):
@@ -305,7 +321,7 @@ def build_plan(db: Session, ws: Workspace, now: datetime | None = None) -> list[
         if a.status in ("expired", "error"):
             add(
                 "account",
-                f"Reconnect {a.platform.title()}",
+                f"Reconnect {_label(a.platform)}",
                 a.status_detail or "The connection stopped working.",
                 "/accounts",
                 "high",
@@ -371,6 +387,45 @@ def build_plan(db: Session, ws: Workspace, now: datetime | None = None) -> list[
             "/approvals",
         )
 
+    ready = db.scalar(
+        select(func.count())
+        .select_from(PostVariant)
+        .join(ContentItem, ContentItem.id == PostVariant.content_item_id)
+        .where(
+            PostVariant.workspace_id == ws.id,
+            PostVariant.status == "approved",
+            PostVariant.scheduled_for.is_(None),
+            ContentItem.archived.is_(False),
+        )
+    )
+    if ready:
+        add(
+            "ready_to_schedule",
+            f"{ready} approved post{'s' if ready != 1 else ''} not scheduled yet",
+            "Approved is not scheduled. Pick a time so they go out.",
+            "/approvals",
+            "normal",
+        )
+
+    stale_leads = db.scalar(
+        select(func.count())
+        .select_from(Lead)
+        .where(
+            Lead.workspace_id == ws.id,
+            Lead.stage == "new",
+            Lead.created_at <= now - timedelta(days=NEW_LEAD_STALE_DAYS),
+        )
+    )
+    if stale_leads:
+        add(
+            "new_leads",
+            f"{stale_leads} new lead{'s' if stale_leads != 1 else ''} not contacted for "
+            f"{NEW_LEAD_STALE_DAYS}+ days",
+            "Move them on or mark them lost so the pipeline stays honest.",
+            "/leads",
+            "normal",
+        )
+
     tz = _tz(ws)
     start = now.astimezone(tz).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
     today = db.scalars(
@@ -427,9 +482,9 @@ def build_plan(db: Session, ws: Workspace, now: datetime | None = None) -> list[
         if not has and not recent:
             add(
                 "gap",
-                f"Nothing posted or scheduled on {a.platform.title()} for 3 days",
+                f"Nothing posted or scheduled on {_label(a.platform)} for 3 days",
                 "Use Suggest ideas in Content Studio to find a topic.",
-                "/studio",
+                f"/studio?platform={a.platform}",
             )
 
     bt = analytics.best_times(db, ws)
@@ -456,6 +511,87 @@ def build_plan(db: Session, ws: Workspace, now: datetime | None = None) -> list[
     return items
 
 
+def build_create_next(db: Session, ws: Workspace, now: datetime | None = None) -> list[dict]:
+    """What to write next, from the workspace's own records. Deterministic, no AI.
+
+    Separate from the attention list on purpose: these are growth nudges, not urgent
+    decisions, so they never turn a quiet day into a busy one.
+    """
+    now = now or now_utc()
+    out: list[dict] = []
+    accounts = db.scalars(
+        select(SocialAccount).where(
+            SocialAccount.workspace_id == ws.id, SocialAccount.status == "connected"
+        )
+    ).all()
+    seen: set[str] = set()
+    week_ahead = now + timedelta(days=7)
+    for a in accounts:
+        if a.platform in seen:
+            continue
+        seen.add(a.platform)
+        planned = db.scalar(
+            select(func.count())
+            .select_from(PostVariant)
+            .where(
+                PostVariant.workspace_id == ws.id,
+                PostVariant.platform == a.platform,
+                (
+                    (
+                        (PostVariant.status == "published")
+                        & (PostVariant.published_at >= now - timedelta(days=7))
+                    )
+                    | (
+                        (PostVariant.status == "scheduled")
+                        & (PostVariant.scheduled_for >= now)
+                        & (PostVariant.scheduled_for <= week_ahead)
+                    )
+                ),
+            )
+        )
+        if planned < WEEKLY_POST_TARGET:
+            out.append(
+                {
+                    "kind": "cadence",
+                    "title": f"{_label(a.platform)}: {planned} of {WEEKLY_POST_TARGET} posts "
+                    "published or scheduled this week",
+                    "detail": "Goal from your PRD: at least 4 a week per active platform.",
+                    "link": f"/studio?platform={a.platform}",
+                    "priority": "normal",
+                }
+            )
+
+    profile = db.scalar(select(BrandProfile).where(BrandProfile.workspace_id == ws.id))
+    pillars = [p for p in (profile.pillars if profile else []) if isinstance(p, str) and p]
+    if pillars:
+        rows = db.execute(
+            select(ContentItem.pillar, func.count())
+            .select_from(PostVariant)
+            .join(ContentItem, ContentItem.id == PostVariant.content_item_id)
+            .where(
+                PostVariant.workspace_id == ws.id,
+                PostVariant.status == "published",
+                PostVariant.published_at >= now - timedelta(days=PILLAR_WINDOW_DAYS),
+            )
+            .group_by(ContentItem.pillar)
+        ).all()
+        counts = {p: n for p, n in rows}
+        total = sum(counts.values())
+        if total >= MIN_POSTS_FOR_PILLAR_BALANCE:
+            missing = [p for p in pillars if counts.get(p, 0) == 0]
+            for p in missing[:2]:
+                out.append(
+                    {
+                        "kind": "pillar_gap",
+                        "title": f'No post on the "{p}" pillar in {PILLAR_WINDOW_DAYS} days',
+                        "detail": f"{total} posts published in that time, none on this pillar.",
+                        "link": f"/studio?pillar={quote(p)}",
+                        "priority": "normal",
+                    }
+                )
+    return out
+
+
 def get_plan(db: Session, ws: Workspace, now: datetime | None = None) -> dict:
     now = now or now_utc()
     day = now.astimezone(_tz(ws)).strftime("%Y-%m-%d")
@@ -471,7 +607,12 @@ def get_plan(db: Session, ws: Workspace, now: datetime | None = None) -> dict:
     else:
         row.items = items
     db.commit()
-    return {"date": day, "items": items, "generated_at": now.isoformat()}
+    return {
+        "date": day,
+        "items": items,
+        "create_next": build_create_next(db, ws, now),
+        "generated_at": now.isoformat(),
+    }
 
 
 # ================================================================== tick

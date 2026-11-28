@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai import image_prompt as image_prompt_ai
 from app.ai.base import AIProvider, AIResult, AIUnavailable
 from app.ai.generation import PROMPT_VERSION, GenerationError, build_prompts, parse
 from app.core.config import get_settings
@@ -163,8 +164,9 @@ def _stored_claims(raw: list[dict], refs: dict[str, VerifiedFact]) -> list[dict]
     return out
 
 
-def _meta(res: AIResult, mode: str, instruction: str) -> dict:
+def _meta(res: AIResult, mode: str, instruction: str, image_prompt: str = "") -> dict:
     return {
+        "image_prompt": image_prompt,
         "provider": get_settings().ai_provider,
         "model": res.model,
         "prompt_version": PROMPT_VERSION,
@@ -247,7 +249,7 @@ def generate_content(
             hashtags=rv.hashtags,
             cta=rv.cta,
             media_suggestion=rv.media_suggestion,
-            ai_metadata=_meta(res, mode, instruction),
+            ai_metadata=_meta(res, mode, instruction, rv.image_prompt),
             **ev,
         )
         db.add(v)
@@ -306,12 +308,44 @@ def regenerate_variant(
         rv.cta,
         rv.media_suggestion,
     )
-    v.ai_metadata = _meta(res, item.mode, instruction)
+    v.ai_metadata = _meta(res, item.mode, instruction, rv.image_prompt)
     v.auto_queue = False  # new text must be opted in to auto-publish again
     for k, val in ev.items():
         setattr(v, k, val)
     refresh_item_importance(db, item)
     audit(db, user, ws.id, "content.regenerate", "post_variant", v.id)
+    db.commit()
+    return v
+
+
+def generate_image_prompt(
+    db: Session,
+    user: User,
+    ws: Workspace,
+    provider: AIProvider,
+    v: PostVariant,
+    instruction: str,
+) -> PostVariant:
+    """Write (or rewrite) only the image prompt; text, review state and schedule are untouched."""
+    system, prompt = image_prompt_ai.build_prompts(
+        db,
+        ws.id,
+        platform=v.platform,
+        body=v.body,
+        media_hint=v.media_suggestion,
+        instruction=instruction,
+    )
+    try:
+        res = provider.generate(system, prompt, max_tokens=600)
+    except AIUnavailable:
+        record_usage(
+            db, user, ws, "studio.image_prompt", provider, None, image_prompt_ai.PROMPT_VERSION
+        )
+        raise
+    record_usage(db, user, ws, "studio.image_prompt", provider, res, image_prompt_ai.PROMPT_VERSION)
+    text = image_prompt_ai.parse(res.text)
+    v.ai_metadata = {**(v.ai_metadata or {}), "image_prompt": text}
+    audit(db, user, ws.id, "content.image_prompt", "post_variant", v.id)
     db.commit()
     return v
 
@@ -358,6 +392,7 @@ __all__ = [
     "evaluate",
     "generate_content",
     "regenerate_variant",
+    "generate_image_prompt",
     "edit_variant",
     "record_usage",
 ]

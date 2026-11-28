@@ -106,7 +106,9 @@ def list_content(
     ws: Workspace = Depends(current_workspace),
     db: Session = Depends(get_db),
 ):
-    q = select(ContentItem).where(ContentItem.workspace_id == ws.id)
+    q = select(ContentItem).where(
+        ContentItem.workspace_id == ws.id, ContentItem.archived.is_(False)
+    )
     if pillar:
         q = q.where(ContentItem.pillar == pillar)
     if status or platform:
@@ -153,15 +155,19 @@ def delete_content(
     db: Session = Depends(get_db),
 ):
     i = _item(db, ws, item_id)
-    if any(v.status in ("scheduled", "publishing", "published") for v in i.variants):
-        raise HTTPException(409, "Cancel scheduled posts first; published posts are kept.")
-    has_history = db.scalar(
+    if any(v.status in ("scheduled", "publishing") for v in i.variants):
+        raise HTTPException(409, "Cancel scheduled posts first.")
+    has_history = any(v.status == "published" for v in i.variants) or db.scalar(
         select(func.count())
         .select_from(PublishAttempt)
         .where(PublishAttempt.post_variant_id.in_([v.id for v in i.variants]))
     )
     if has_history:
-        raise HTTPException(409, "This content has publishing history, which is kept.")
+        # Publishing history is kept: hide from Drafts instead of deleting.
+        i.archived = True
+        audit(db, user, ws.id, "content.archive", "content_item", i.id)
+        db.commit()
+        return
     audit(db, user, ws.id, "content.delete", "content_item", i.id)
     db.delete(i)
     db.commit()
@@ -206,6 +212,25 @@ def regenerate(
         raise HTTPException(409, "This draft is scheduled or published and cannot be regenerated.")
     try:
         v = studio.regenerate_variant(db, user, ws, get_ai_provider(), v, body.instruction)
+    except AIUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
+    except studio.GenerationError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return variant_out(db, v)
+
+
+@router.post("/variants/{variant_id}/image-prompt", response_model=VariantOut)
+def image_prompt(
+    variant_id: str,
+    body: RegenerateIn,
+    ws: Workspace = Depends(current_workspace),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Write only the image prompt for this version. Works on any draft, never edits the post."""
+    v = _variant(db, ws, variant_id)
+    try:
+        v = studio.generate_image_prompt(db, user, ws, get_ai_provider(), v, body.instruction)
     except AIUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc
     except studio.GenerationError as exc:

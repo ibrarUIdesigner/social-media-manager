@@ -40,7 +40,7 @@ export function AppShell() {
   }
   const doLogout = async () => { await logout(); nav('/login') }
   const ThemeIcon = resolved === 'dark' ? Sun : Moon
-  const MOBILE = ['/', '/studio', '/approvals', '/calendar']
+  const MOBILE = ['/', '/studio', '/inbox', '/calendar']
   const groups = [...NAV.reduce((m, n) => m.set(n.group, [...(m.get(n.group) ?? []), n]), new Map<string, typeof NAV>())]
   const mobileTabs = NAV.filter((n) => MOBILE.includes(n.to))
   const moreItems = NAV.filter((n) => !MOBILE.includes(n.to))
@@ -121,19 +121,17 @@ export function AppShell() {
         </header>
 
         <main id="main" className="flex-1 overflow-y-auto pb-20 md:pb-0">
-          <AnimatePresence mode="wait">
-            <motion.div key={`${active.id}:${loc.pathname}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: 'easeOut' }} className="mx-auto max-w-content p-4 sm:p-6 lg:px-8 lg:py-8">
-              <ErrorBoundary resetKey={loc.pathname}><Outlet /></ErrorBoundary>
-            </motion.div>
-          </AnimatePresence>
+          <motion.div key={`${active.id}:${loc.pathname}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.15, ease: 'easeOut' }} className="mx-auto max-w-content p-4 sm:p-6 lg:px-8 lg:py-8">
+            <ErrorBoundary resetKey={loc.pathname}><Outlet /></ErrorBoundary>
+          </motion.div>
         </main>
 
         <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/90 backdrop-blur-md md:hidden" aria-label="Mobile">
           {mobileTabs.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/'}
               className={({ isActive }) => cn('flex h-14 flex-col items-center justify-center gap-0.5 text-xs text-ink-muted', isActive && 'text-brand-ink')}>
-              <n.icon className="size-5" aria-hidden />{n.label.split(' ')[0]}
+              <n.icon className="size-5" aria-hidden />{n.to === '/' ? 'Today' : n.label.split(' ')[0]}
             </NavLink>
           ))}
           <button onClick={() => setMore(true)} className="flex h-14 flex-col items-center justify-center gap-0.5 text-xs text-muted">

@@ -3,6 +3,7 @@ import { AppShell } from './components/shell/AppShell'
 import { AppSplash, ErrorState, NotFoundState } from './components/ui/States'
 import { AccountsPage } from './features/accounts/AccountsPage'
 import { AutomationPage } from './features/automation/AutomationPage'
+import { StrategistPage } from './features/automation/StrategistPage'
 import { AnalyticsPage } from './features/analytics/AnalyticsPage'
 import { ApprovalsPage } from './features/approvals/ApprovalsPage'
 import { CalendarPage } from './features/calendar/CalendarPage'
@@ -47,6 +48,7 @@ function Authed() {
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="media" element={<MediaPage />} />
           <Route path="automation" element={<AutomationPage />} />
+          <Route path="strategist" element={<StrategistPage />} />
           <Route path="inbox" element={<InboxPage />} />
           <Route path="leads" element={<LeadsPage />} />
           <Route path="publishing" element={<PublishingPage />} />

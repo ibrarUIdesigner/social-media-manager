@@ -8,7 +8,7 @@ export default defineConfig({
     port: 5173,
     // Allow Cloudflare quick-tunnel hostnames (used for Meta OAuth callbacks).
     allowedHosts: ['.trycloudflare.com'],
-    proxy: { '/api': 'http://127.0.0.1:8000' },
+    proxy: { '/api': process.env.API_TARGET ?? 'http://127.0.0.1:8000' },
   },
   test: { environment: 'jsdom', globals: true, setupFiles: ['./src/test-setup.ts'] },
 })

@@ -1,17 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertTriangle, CheckCircle2, Copy, ExternalLink, Send, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ExternalLink, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
-import { Input } from '../../components/ui/Field'
-import { Select } from '../../components/ui/Controls'
-import { ConfirmDialog } from '../../components/ui/Modal'
-import { useToast } from '../../components/ui/Toast'
-import { ApiError, type ReviewEntry, type SocialAccount } from '../../lib/api'
-import { useAccounts, useReviewQueue, useWorkflow } from '../../lib/queries'
+import type { ReviewEntry, SocialAccount } from '../../lib/api'
+import { useAccounts, useReviewQueue } from '../../lib/queries'
 import { MediaThumb } from '../media/MediaThumb'
+import { DecisionPanel } from '../studio/DecisionPanel'
 import { ImportanceBadge, PLATFORM_DOT, PLATFORM_LABEL, StatusBadge } from '../studio/badges'
 
 export function ApprovalsPage() {
@@ -43,30 +40,8 @@ export function ApprovalsPage() {
 
 function Entry({ e, accounts }: { e: ReviewEntry; accounts: SocialAccount[] }) {
   const v = e.variant
-  const w = useWorkflow()
-  const toast = useToast()
-  const [comment, setComment] = useState('')
-  const [ack, setAck] = useState(false)
-  const [when, setWhen] = useState('')
-  const [accountId, setAccountId] = useState('')
-  const [confirmNow, setConfirmNow] = useState(false)
   const [expanded, setExpanded] = useState(false)
-
-  const mine = accounts.filter((a) => a.platform === v.platform)
-  const live = mine.filter((a) => a.mode === 'api' && a.status === 'connected')
-  const fallback = mine.filter((a) => a.mode === 'fallback')
-  const chosen = accountId || live[0]?.id || ''
-  const needsApproval = v.requires_approval && v.status !== 'approved'
-  const flagged = v.flags.length > 0 || !v.claims_verified
   const blocked = v.problems.length > 0
-  const fail = (err: unknown) => toast.error(err instanceof ApiError ? err.message : 'Something went wrong')
-  const iso = when ? new Date(when).toISOString() : null
-  const minLocal = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)
-
-  const copy = async () => {
-    const text = [v.body, v.hashtags.map((t) => `#${t}`).join(' ')].filter(Boolean).join('\n\n')
-    try { await navigator.clipboard.writeText(text); toast.success('Copied for manual posting') } catch { toast.error('Clipboard is not available here') }
-  }
 
   return (
     <Card className="relative overflow-hidden">
@@ -99,55 +74,7 @@ function Entry({ e, accounts }: { e: ReviewEntry; accounts: SocialAccount[] }) {
       )}
       {blocked && <ul role="alert" className="mt-3 space-y-1 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm text-warning-ink">{v.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
 
-      {needsApproval ? (
-        <div className="-mx-5 -mb-5 mt-5 space-y-3 border-t border-line bg-surface-sunken/50 px-5 py-4 pl-6">
-          {flagged && (
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" checked={ack} onChange={(ev) => setAck(ev.target.checked)} className="mt-1 size-4 accent-[var(--brand)]" />
-              I have reviewed the flags above and accept responsibility for publishing this.
-            </label>
-          )}
-          <Input label="Comment (optional)" value={comment} onChange={(ev) => setComment(ev.target.value)} maxLength={1000} />
-          <div className="flex flex-wrap gap-2">
-            <Button disabled={flagged && !ack} loading={w.approve.isPending} icon={<CheckCircle2 className="size-4" />}
-              onClick={() => w.approve.mutate({ id: v.id, comment, acknowledge: ack }, { onSuccess: () => toast.success('Approved'), onError: fail })}>Approve</Button>
-            <Button variant="secondary" loading={w.reject.isPending}
-              onClick={() => w.reject.mutate({ id: v.id, comment }, { onSuccess: () => toast.success('Sent back to draft'), onError: fail })}>Send back</Button>
-          </div>
-        </div>
-      ) : (
-        <div className="-mx-5 -mb-5 mt-5 space-y-3 border-t border-line bg-surface-sunken/50 px-5 py-4 pl-6">
-          {live.length > 0 ? (
-            <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-              <Select label="Account" value={chosen} onChange={(ev) => setAccountId(ev.target.value)}>
-                {live.map((a) => <option key={a.id} value={a.id}>{a.handle || a.display_name}</option>)}
-              </Select>
-              <Input label="Publish at" type="datetime-local" min={minLocal} value={when} onChange={(ev) => setWhen(ev.target.value)} />
-              <div className="flex gap-2">
-                <Button variant="secondary" disabled={!iso || blocked} loading={w.schedule.isPending && !!iso}
-                  onClick={() => w.schedule.mutate({ id: v.id, account_id: chosen, scheduled_for: iso }, { onSuccess: () => toast.success('Scheduled'), onError: fail })}>Schedule</Button>
-                <Button disabled={blocked} icon={<Send className="size-4" />} onClick={() => setConfirmNow(true)}>Publish now</Button>
-              </div>
-            </div>
-          ) : (
-            <p className="text-sm text-ink-muted">No connected {PLATFORM_LABEL[v.platform]} account in this workspace. <Link to="/accounts" className="font-medium text-brand-ink hover:underline">Connect one</Link> to schedule, or post it yourself below.</p>
-          )}
-          {(fallback.length > 0 || live.length === 0) && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" icon={<Copy className="size-4" />} onClick={() => void copy()}>Copy for manual posting</Button>
-              {v.status === 'approved' || !v.requires_approval ? (
-                <Button variant="ghost" onClick={() => w.markPublished.mutate({ id: v.id, note: 'Posted manually' }, { onSuccess: () => toast.success('Recorded as published'), onError: fail })}>I posted it myself</Button>
-              ) : null}
-            </div>
-          )}
-          {v.status === 'approved' && <Button variant="ghost" onClick={() => w.reject.mutate({ id: v.id, comment: 'Approval withdrawn' }, { onSuccess: () => toast.success('Approval withdrawn'), onError: fail })}>Withdraw approval</Button>}
-        </div>
-      )}
-
-      <ConfirmDialog open={confirmNow} tone="primary" onClose={() => setConfirmNow(false)} title="Publish now?"
-        body={`This posts publicly to ${live.find((a) => a.id === chosen)?.handle ?? PLATFORM_LABEL[v.platform]} as soon as publishing is running. If publishing is paused, it waits until you resume.`}
-        confirmLabel="Publish now"
-        onConfirm={() => w.schedule.mutate({ id: v.id, account_id: chosen, scheduled_for: null }, { onSuccess: () => toast.success('Queued for publishing'), onError: fail })} />
+      <DecisionPanel v={v} accounts={accounts} />
       </div>
     </Card>
   )

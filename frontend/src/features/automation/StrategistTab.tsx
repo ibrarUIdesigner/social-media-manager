@@ -1,5 +1,6 @@
-import { AlertTriangle, ChevronDown, Info, Sparkles } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Info, PenLine, Sparkles } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Select } from '../../components/ui/Controls'
@@ -99,7 +100,11 @@ function Rec({ rec }: { rec: Recommendation }) {
             <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />The wording suggests a cause. The data only shows an association, so read it as a pattern, not proof.
           </p>
         )}
-        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mt-3 inline-flex items-center gap-1 text-small font-medium text-brand-ink hover:underline">
+        <Link to={`/studio?${new URLSearchParams({ brief: rec.action, from: 'a strategist recommendation' }).toString()}`}
+          className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-input bg-brand px-3 text-small font-medium text-brand-on hover:bg-brand-hover">
+          <PenLine className="size-3.5" aria-hidden />Draft a post from this
+        </Link>
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="ml-4 mt-3 inline-flex items-center gap-1 text-small font-medium text-brand-ink hover:underline">
           Evidence ({rec.evidence.length})<ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} aria-hidden />
         </button>
         {open && (

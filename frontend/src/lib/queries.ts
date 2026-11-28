@@ -128,7 +128,7 @@ export function useStudioMutations() {
   }
   return {
     generate: useMutation({ mutationFn: (b: GenerateRequest) => post<ContentItem>('/studio/generate', b), onSettled: refresh }),
-    ideas: useMutation({ mutationFn: (b: { platforms: Platform[]; focus: string }) => post<IdeasResult>('/studio/ideas', { count: 5, ...b }), onSettled: () => void qc.invalidateQueries({ queryKey: ['usage', active.id] }) }),
+    ideas: useMutation({ mutationFn: (b: { platforms: Platform[]; focus: string; count?: number }) => post<IdeasResult>('/studio/ideas', { count: 5, ...b }), onSettled: () => void qc.invalidateQueries({ queryKey: ['usage', active.id] }) }),
     save: useMutation({
       mutationFn: (v: { id: string; body: string; hashtags: string[]; cta: string; media_suggestion: string }) =>
         patch<Variant>(`/variants/${v.id}`, { body: v.body, hashtags: v.hashtags, cta: v.cta, media_suggestion: v.media_suggestion }),
@@ -137,6 +137,11 @@ export function useStudioMutations() {
     regenerate: useMutation({
       mutationFn: (v: { id: string; instruction: string }) => post<Variant>(`/variants/${v.id}/regenerate`, { instruction: v.instruction }),
       onSettled: refresh,
+    }),
+    // Only the image prompt changes, so no refetch of the draft is needed beyond the usage counters.
+    imagePrompt: useMutation({
+      mutationFn: (v: { id: string; instruction: string }) => post<Variant>(`/variants/${v.id}/image-prompt`, { instruction: v.instruction }),
+      onSuccess: refresh,
     }),
     remove: useMutation({ mutationFn: (id: string) => del(`/content/${id}`), onSuccess: refresh }),
   }

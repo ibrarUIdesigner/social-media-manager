@@ -286,7 +286,7 @@ export interface AppNotification {
 }
 export interface NotificationList { unread: number; items: AppNotification[] }
 export interface PlanItem { kind: string; title: string; detail: string; link: string; priority: 'high' | 'normal' | 'low' }
-export interface DailyPlan { date: string; items: PlanItem[]; generated_at: string }
+export interface DailyPlan { date: string; items: PlanItem[]; create_next: PlanItem[]; generated_at: string }
 export interface AutoCandidate { id: string; title: string; platform: Platform; body: string; queued: boolean; blockers: string[] }
 export interface AutoStatus {
   workspace_paused: boolean

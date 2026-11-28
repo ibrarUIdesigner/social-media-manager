@@ -189,6 +189,42 @@ Update this file at the end of every work session. Newest delivery report goes a
 ### Live Facebook check (first real-platform verification)
 Run read-only against the connected Page. Verified: account check, follower count (real value returned). **Found and fixed:** (1) reading comments and reactions needs `pages_read_user_content`; without it Meta answers HTTP 400 code 10, which the inbox used to treat as "no comments" - it now reports a permission problem and names the permission; (2) `post_impressions` and `post_impressions_unique` are rejected by Meta - Facebook now reports views (`post_media_view`) and unique viewers as reach, and impressions as Unavailable (unsupported); (3) Meta signals an expired token as HTTP 400 code 190 - now treated as expired. Still unverified live: reading real comments (the Page has none yet and the permission is not granted), replying, publishing from the app's scheduler, insight values (the new post had no data yet).
 
+## Product audit improvements (2026-11-28) — see PRODUCT_AUDIT.md, PRODUCT_STRATEGY.md, UX_IMPROVEMENT_PLAN.md
+### Completed
+- [x] Audit, strategy and UX plan documents; implementation phases A1-A5 recorded in IMPLEMENTATION_PLAN.md
+- [x] **Command Center** (dashboard rebuilt): Needs you, Create next, This week, business tiles, Opportunities, What is working, collapsed Performance details; dead chart tabs removed; setup checklist adds "Connect an account"
+- [x] **Idea to published in Studio**: shared `DecisionPanel` (approve, schedule, publish now with confirmation, quick time picks, auto-advance to next platform); Approvals uses the same component
+- [x] **Studio launch with context**: `?brief=&pillar=&platform=&mode=&from=`; launch points from the plan (gaps), strategist, top posts, public audience questions, empty days
+- [x] **Strategist** as its own page and nav item; "Draft a post from this" on every recommendation
+- [x] **Daily plan**: approved-not-scheduled, new leads untouched 2+ days, `create_next` (weekly cadence vs the PRD goal of 4/week, pillar with no post in 30 days); platform names fixed (LinkedIn, not Linkedin)
+- [x] Navigation regrouped (Today / Create / Publish / Engage / Grow / Setup / System); mobile bar swaps Approvals for Inbox; page transitions no longer wait for an exit animation
+- [x] `vite.config.ts` accepts `API_TARGET` so a second frontend can point at another backend (used to audit against a scratch database)
+### Not done / pending (see IMPLEMENTATION_PLAN.md B1-B4)
+- [ ] Weekly plan generator, campaigns and revenue entries, content-intelligence checks, bulk edit/schedule
+- [ ] Remove Automation > Today tab once the Command Center has proven itself in daily use
+- [ ] Live-model review of ideas, strategist and reply suggestions (still only scripted-provider tested)
+### Known issues
+- `ruff check` reports 2 line-length errors (E501) in `ai/generation.py` and `api/studio.py`; both are in earlier uncommitted work and were not touched here
+- Backend suite takes about 5 minutes (argon2 in per-test signups)
+- The pillar-gap and cadence nudges use the stored `content_items.pillar` text; posts generated with no pillar are counted in the total but belong to no pillar
+
+### Studio and Drafts redesign (follow-up, 2026-11-28)
+- [x] **Image prompt fixed**: it used to exist only if the model volunteered one while writing drafts, so older drafts and many new ones showed "No image prompt". New `POST /api/variants/{id}/image-prompt` (own AI call, `studio.image_prompt` usage feature, text/review state untouched) and a Visual card with style chips and a Generate button
+- [x] **Studio layout**: the 17rem Recent rail is replaced by a header dropdown, so the editor and preview get the full width (the rail was squeezing a three-column layout). Draft view now has an identity bar with a five-step progress tracker, Post / Visual / Refine sections, a sticky right column with preview, rule-based pre-publish checklist, approve-and-schedule and claim check. Platform tabs hidden when there is one version. Schedule controls no longer clip in the narrow column
+- [x] **Studio default**: three idea pills on arrival (AI, cached 6 h per workspace in the browser, explicit "New ideas" to refresh; falls back to starters from your pillars when AI is unavailable) and a "Pick up where you left off" strip
+- [x] **Drafts**: status tabs with counts, search, progress bar and per-platform rows on each card, platform colour strip
+- Not verified: image prompt and ideas against a real model (checked with a scripted provider in the browser and in tests only)
+
+### Delivery report — product audit pass
+**Completed:** items above.
+**Files:** `PRODUCT_AUDIT.md`, `PRODUCT_STRATEGY.md`, `UX_IMPROVEMENT_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `backend/app/services/automation.py`, `backend/tests/test_automation.py`, `frontend/src/features/home/{HomePage,CommandCenter,PerformanceDetails}.tsx`, `frontend/src/features/studio/{DecisionPanel,StudioPage,VariantEditor}.tsx`, `frontend/src/features/approvals/ApprovalsPage.tsx`, `frontend/src/features/automation/{StrategistPage,StrategistTab,AutomationPage}.tsx`, `frontend/src/features/inbox/InboxPage.tsx`, `frontend/src/components/shell/{nav.ts,AppShell.tsx}`, `frontend/src/App.tsx`, `frontend/src/lib/api.ts`, `frontend/vite.config.ts`.
+**Database:** none (no migration).
+**Dependencies:** none added.
+**API:** `GET /api/plan/today` gains `create_next` (additive); two new plan item kinds (`ready_to_schedule`, `new_leads`).
+**Tests:** 5 new backend tests and 3 new frontend tests. Browser checks against a scratch database with seeded test records: Command Center content in light/dark, Studio prefill from URL, approve-and-schedule from Studio (record moved to scheduled), Approvals still lists the remaining items, Strategist page loads, mobile bar.
+**Not verified:** any platform API call; AI output (scratch backend ran with `AI_PROVIDER=none`); "Answer in a post" and "Follow up" were checked by type-check and build only, because they need an inbox question or a measured post.
+**Known limitations:** quick time picks use the browser's local time zone while quiet hours use the workspace time zone; the 4-posts-per-week goal is a constant, not a per-workspace setting yet.
+
 ## Phase 3 (old plan) — Publishing (LinkedIn, X)
 - [ ] Decide X API tier (paid vs fallback)
 - [ ] Apply for LinkedIn product access

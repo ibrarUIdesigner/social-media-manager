@@ -218,6 +218,13 @@ function Detail({ id, onBack }: { id: string; onBack: () => void }) {
             ) : (
               <Button variant="secondary" icon={<UserPlus className="size-4" />} loading={eng.toLead.isPending} onClick={makeLead}>Create lead</Button>
             )}
+            {d.source === 'platform' && d.kind !== 'message' && (d.intent === 'question' || d.intent === 'lead_signal') && (
+              <Tooltip text="Public comments and mentions only. Starts a draft that answers the question without naming the person.">
+                <Link to={`/studio?${new URLSearchParams({ platform: d.platform, from: 'an audience question', brief: `Write a post that answers this question from my audience, without naming or quoting the person: "${d.body.slice(0, 400)}"` }).toString()}`}>
+                  <Button variant="secondary" icon={<PenLine className="size-4" />}>Answer in a post</Button>
+                </Link>
+              </Tooltip>
+            )}
             {d.status === 'ignored' ? (
               <Button variant="ghost" onClick={() => eng.patchItem.mutate({ id: d.id, status: 'new' }, { onError: fail })}>Restore</Button>
             ) : (

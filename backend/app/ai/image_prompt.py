@@ -1,0 +1,63 @@
+"""A dedicated text-to-image prompt for one finished post version.
+
+Separate from draft generation on purpose: the model may omit the field when it writes many
+things at once, and older drafts never had one. This call does one job and cannot touch the
+post text.
+"""
+
+import re
+
+from sqlalchemy.orm import Session
+
+from app.ai.context import build_system_prompt
+from app.ai.generation import GenerationError
+from app.ai.platforms import RULES
+
+PROMPT_VERSION = "image-prompt-v1"
+
+_RATIO = {
+    "linkedin": "16:9 or 1:1",
+    "x": "16:9",
+    "facebook": "1:1 or 4:5",
+    "instagram": "4:5 (or 9:16 for Reels and Stories)",
+}
+
+
+def build_prompts(
+    db: Session, workspace_id: str, *, platform: str, body: str, media_hint: str, instruction: str
+) -> tuple[str, str]:
+    system, _ = build_system_prompt(db, workspace_id)
+    system = system.replace(
+        "You write social media content for the brand below.",
+        "You write text-to-image prompts for the brand below.",
+        1,
+    )
+    system += (
+        "\n\nHARD RULES: Output only the prompt. Never depict fake client results, charts with "
+        "numbers, testimonials, logos, watermarks or real people's faces. If words are needed "
+        "in the image, say they will be added afterwards."
+    )
+    label = RULES.get(platform, {}).get("label", platform)
+    user = f"""Write ONE ready-to-paste prompt for a text-to-image model that produces the visual
+for this {label} post.
+
+POST TEXT:
+\"\"\"
+{body[:3000]}
+\"\"\"
+Media idea already noted by the owner: {media_hint or "(none)"}
+Extra instruction: {instruction or "(none)"}
+
+One self-contained paragraph of 40-90 words, in English: subject, scene or composition, art
+style, lighting, colour palette and mood, and the aspect ratio that suits {label}
+({_RATIO.get(platform, "1:1")}). Return only the paragraph: no title, no quotes, no markdown."""
+    return system, user
+
+
+def parse(raw: str) -> str:
+    text = re.sub(r"^```[a-z]*|```$", "", raw.strip(), flags=re.MULTILINE).strip()
+    text = re.sub(r"^(image )?prompt\s*:\s*", "", text, flags=re.IGNORECASE)
+    text = text.strip("\"'` \n")
+    if len(text) < 20:
+        raise GenerationError("The AI did not return a usable image prompt. Try again.")
+    return text[:1500]

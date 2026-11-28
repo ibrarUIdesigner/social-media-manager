@@ -18,7 +18,7 @@ User clicks Connect → backend creates `state` (and PKCE) → redirect to platf
 3. AI builds context (profile, pillars, verified facts, performance summary, platform rules) and generates one variant per platform.
 4. Claim check: each claim matched against verified facts. Unmatched claims flag the variant `needs_review` and show in the claim panel.
 5. User edits, attaches media, and sets importance (routine or important). Anything containing claims, pricing, announcements, or lead replies is forced to important.
-6. Save as draft, send for approval, or schedule.
+6. Save as draft, or approve and schedule in the Studio itself (Approvals remains the queue for everything else). Other pages launch the Studio with a pre-filled brief (plan gaps, strategist recommendations, top posts, public audience questions).
 
 ## 4. Repurposing
 Paste or select a source (long post, article, notes, past top post) → choose target platforms → AI produces adapted variants (LinkedIn long-form, X short or thread, Instagram caption plus media suggestion, Facebook conversational) → same review path as above.
@@ -44,7 +44,7 @@ Lead created from inbox or manually → moves through stages → each stage chan
 Create campaign (goal, dates, target metric) → link content items → track progress using real data → closing summary with what worked and what is missing.
 
 ## 11. AI Marketing Strategist
-Weekly (and on demand): reads actual metrics, leads, revenue → produces recommendations, each listing the data it used → lists missing metrics that limit confidence → user can turn a recommendation into a draft, campaign, or task.
+Weekly (and on demand): reads actual metrics, leads, revenue → produces recommendations, each listing the data it used → lists missing metrics that limit confidence → user can turn a recommendation into a draft (built); campaign and task are not built yet.
 
 ## 12. Reports
 Daily and weekly emails: published items, results (real metrics only), pending approvals, new leads, failures, next scheduled items. Unavailable metrics are labeled as such.

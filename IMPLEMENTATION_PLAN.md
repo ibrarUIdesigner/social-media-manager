@@ -70,3 +70,22 @@ Per phase: unit tests, adapter fixture tests, end-to-end happy path, regression 
 | AI inaccuracies | Verified facts store, claim check, approval rules |
 | Duplicate/failed posts | Idempotency keys, attempt logs, retry-safe jobs |
 | Scope growth | Phase gates; no new modules without updating this plan |
+
+---
+
+# Product-audit improvement phases (2026-11-28)
+Source: `PRODUCT_AUDIT.md`, `PRODUCT_STRATEGY.md`, `UX_IMPROVEMENT_PLAN.md`. No schema change in these phases, so no migration.
+
+| Phase | Scope | Depends on | Complexity | Risk | Acceptance criteria | Status |
+|---|---|---|---|---|---|---|
+| A1 | Plan additions: approved-not-scheduled, new leads uncontacted, `create_next` (weekly cadence, pillar gap) | existing plan builder | M | Low: read-only queries | Plan items unchanged on a clear day; new kinds appear only with matching data; links encode pillar names; tests pass | Done |
+| A2 | Shared `DecisionPanel`; approve and schedule inside Studio; auto-advance | A1 not required | M | Medium: refactor of the Approvals action area | Approvals behave as before; Studio can approve, schedule, publish-now (confirmed); unsaved edits block the panel | Done |
+| A3 | Studio URL prefill; launch points (plan, strategist, top posts, inbox question, empty week day) | A2 | L | Low | Brief, pillar, platform preselect; platform not connected is ignored | Done |
+| A4 | Command Center rebuild; performance details collapsed; dead chart tabs removed | A1 | M | Low | All queries unchanged; empty states honest; dark and light checked | Done |
+| A5 | Strategist page, navigation regroup, mobile bar, transition fix | A3 | L | Low | No route removed; `/strategist` works; build clean | Done |
+| B1 | Weekly plan generator (AI proposes posts for open slots) | live AI check, A3 | M | Medium: model quality, token cost | Output uses ideas rules (facts, no invented claims); nothing saved until the user picks | Planned |
+| B2 | Campaigns + revenue entries | schema design | H | High: attribution claims | Posts traceable to leads and revenue with caveats | Planned |
+| B3 | Content intelligence (hook/CTA/readability/hashtag checks) | B1 learnings | M | Medium | Checks are rule-based or clearly labelled AI; no invented benchmarks | Planned |
+| B4 | Bulk edit and bulk schedule | A2 proven in use | M | Low | One confirmation per batch, per-item results shown | Planned |
+
+Risks carried: AI-dependent features (ideas, strategist, reply suggestions) remain untested against a live model; no platform call was exercised in this pass.

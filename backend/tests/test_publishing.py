@@ -836,7 +836,11 @@ def test_calendar_queue_history_and_history_is_kept(client):
     assert h[0]["outcome"] == "success" and h[0]["title"] == "Cal post"
     assert client.get("/api/publishing/history?outcome=skipped", headers=hh).json() == []
     item = _item_of(vid)
-    assert client.delete(f"/api/content/{item}", headers=hh).status_code == 409  # history kept
+    # Published content is archived (hidden from Drafts), never deleted: history is kept.
+    assert client.delete(f"/api/content/{item}", headers=hh).status_code == 204
+    assert client.get(f"/api/content/{item}", headers=hh).status_code == 200
+    assert item not in [i["id"] for i in client.get("/api/content", headers=hh).json()]
+    assert client.get("/api/publishing/history", headers=hh).json()[0]["outcome"] == "success"
 
 
 def test_scheduler_wiring(client, monkeypatch):
