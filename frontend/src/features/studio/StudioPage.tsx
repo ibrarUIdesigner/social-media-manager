@@ -230,7 +230,7 @@ export function StudioPage() {
               </div>
             </Card>
           ) : (
-            <form onSubmit={submit}>
+            <div>
               <Card className="overflow-hidden">
                 <AnimatePresence initial={false} mode="wait">
                   {folded ? (
@@ -256,7 +256,7 @@ export function StudioPage() {
                   )}
                 </AnimatePresence>
               </Card>
-            </form>
+            </div>
           )}
 
           <section aria-live="polite" className="min-w-0">
