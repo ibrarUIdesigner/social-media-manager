@@ -14,8 +14,8 @@ const PHASES: { name: string; status: Status; items: string[] }[] = [
   { name: 'Phase 4 · Media and publishing', status: 'Built', items: ['Media library, approvals, calendar', 'Scheduler with idempotency, retries and pause', 'Publish calls are untested against live platforms'] },
   { name: 'Phase 5 · Analytics', status: 'Built', items: ['Metrics sync with history, gaps recorded with reasons', 'Raw platform metrics vs normalized KPIs with visible formulas', 'Ranking and best-time suggestions with sample-size rules', 'Metric calls are untested against live platforms'] },
   { name: 'Phase 6 · Engagement and leads', status: 'Built', items: ['Unified inbox with approval-gated AI reply suggestions', 'Lead pipeline with first-touch attribution and visible formulas', 'Business KPIs on the dashboard from your own lead records', 'Comment reads and replies are untested against live platforms'] },
-  { name: 'Phase 7 · AI marketing automation', status: 'Next', items: ['Daily planning and routine auto-publish rules', 'AI strategist (correlation vs causation) and email reports', 'In-app notifications'] },
-  { name: 'Phase 8 · Revenue and optimization', status: 'Planned', items: ['Revenue and sponsorship tracking with eligibility', 'Marketing attribution, final testing and hardening'] },
+  { name: 'Phase 7 · AI marketing automation', status: 'Built', items: ['Daily plan from your own records', 'Opt-in auto-publish for queued routine drafts only', 'AI strategist that cites measured data and labels correlations', 'Weekly email report to you and an in-app notification bell', 'Auto-publish, SMTP and the live-model strategist are untested live'] },
+  { name: 'Phase 8 · Revenue and optimization', status: 'Next', items: ['Revenue and sponsorship tracking with eligibility', 'Marketing attribution, final testing and hardening'] },
 ]
 const tone = { Built: 'green', Next: 'indigo', Planned: 'gray' } as const
 

@@ -57,6 +57,13 @@ Without credentials, every platform can still be added in fallback mode (draft a
 - **Leads** are created by you (from a message or by hand). A lead's source is "first seen" (BrandPilot saw the first message), "reported" (you said how they found you) or unknown. This shows association, not proof a post caused the sale.
 - Revenue only counts won leads that have a source and a deal value you entered. Currencies are never mixed or converted.
 
+## Automation (Phase 7)
+- **Today** lists what needs you: failures, messages, follow-ups, approvals and gaps in your schedule. It comes from your own records, not AI.
+- **Auto-publish** is off until you switch it on for a platform. Only routine drafts you add to the queue are published, within your daily cap, and pauses and quiet hours still apply. Editing a draft removes it from the queue. Important or sensitive content always waits for your approval.
+- **AI strategist** analyses your measured data and lists the numbers behind every recommendation. It needs at least 5 posts with engagement data and shows patterns as correlations.
+- **Email report** goes only to your own address and needs `SMTP_HOST` and `SMTP_FROM` in `backend/.env`. The in-app preview works without it.
+- The bell shows new messages that need you, due follow-ups, failed posts and accounts to reconnect. It refreshes every `AUTOMATION_INTERVAL_MINUTES` (default 10).
+
 ## Tests
 
 ```powershell

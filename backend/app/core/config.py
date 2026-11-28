@@ -64,6 +64,15 @@ class Settings(BaseSettings):
     # Off by default so existing Meta connections keep working. Turn on, then reconnect,
     # to request the extra permissions comment replies need (Meta review required).
     meta_request_engagement_scopes: bool = False
+    # Automation (Phase 7)
+    automation_interval_minutes: int = 10
+    # Email reports go only to the account owner. Blank host means email is unavailable.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
     media_dir: str = ""  # defaults to backend/storage
     # Instagram needs publicly reachable media URLs. Set to your public backend origin
     # (for example an HTTPS tunnel). Blank means Instagram publishing is unavailable.

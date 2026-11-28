@@ -165,6 +165,27 @@ Update this file at the end of every work session. Newest delivery report goes a
 **UNTESTED LIVE:** all platform reads and replies. The Graph field lists and X mention parameters are the most likely to need adjusting. Comment replies need permissions beyond those requested at connection, so they are off by default: set `META_REQUEST_ENGAGEMENT_SCOPES=true` and reconnect to request them.
 **Known limitations:** comments are read only for posts published through BrandPilot in the last 14 days (up to 25 posts per sync); X reads mentions only; there is no DM API; sync is polling every 30 minutes; classification is rule-based (English keywords) and will miss other languages; the AI suggestion path was tested with a scripted provider, not a live model; lead value is whatever you type; revenue is not converted between currencies.
 
+## Phase 7 (spec order) — AI marketing automation
+- [x] Routine auto-publish: off by default, switched on per workspace and platform; only drafts the user put in the auto-queue are ever scheduled; only routine drafts (no flags, claims verified, no problems, no approval requirement) qualify, re-checked at scheduling time; editing or regenerating removes a draft from the queue; honours pause, quiet hours, a daily cap and the normal publisher safeguards; every auto action is audited and leaves an `auto_approved` record
+- [x] Daily plan built from the workspace's own records (reconnects, failures, messages, follow-ups, approvals, scheduled posts, gaps, best time when the sample is large enough); no AI, nothing guessed
+- [x] AI strategist: measured-data bundle with ids, strict JSON, evidence ids validated against the bundle, cited values resolved by the server, recommendations without real evidence discarded, causal wording flagged, confidence capped on small samples, refuses below 5 measured posts, missing metrics listed with reasons
+- [x] Weekly email report to the owner's own address only; needs SMTP; deterministic content with Unavailable for missing data, optional AI analysis labelled as AI; failures are recorded, notified and not retried for 6 hours
+- [x] In-app notifications (bell): one per event, scan every 10 minutes (`AUTOMATION_INTERVAL_MINUTES`) and on demand; high-priority messages, due follow-ups, failed posts, expired accounts, approvals waiting
+- [x] Automation page (Today, Auto-publish, AI strategist, Email report), dashboard Today card, notification bell
+- [ ] Live check of auto-publish against a real platform (everything it relies on is the Phase 4 publisher, untested live)
+- [ ] Browser/push notifications and email notifications for urgent items (in-app only)
+- [ ] Smart scheduling of auto posts at the best hour (today they go out about two minutes after the tick that picks them up)
+- [ ] The strategist has only been run with a scripted model; check its recommendations against a live model before relying on them
+- [ ] Revenue entries, campaigns and optimisation loops (Phase 8)
+
+### Phase 7 delivery report
+**Completed:** everything checked above.
+**Files:** `backend/app/services/{automation,notifications,strategy,reports}.py`, `backend/app/ai/strategist.py`, `backend/app/api/automation.py`, scheduler `automation_job`, `backend/alembic/versions/0007_*`, `backend/tests/test_automation.py`, `frontend/src/features/automation/**`, `frontend/src/components/shell/NotificationBell.tsx`, dashboard Today card.
+**DB:** migration 0007 (notifications, daily_plans, strategy_reports, report_settings; `automation_settings.auto_publish_routine` and `auto_daily_cap`; `post_variants.auto_queue`). Verified upgrade, downgrade, upgrade and `alembic check` on a fresh database.
+**Tests:** 36 new backend tests (191 total pass): nothing scheduled unless enabled for that platform, enabling needs a connected account, only clean routine drafts queue, auto-schedule then normal publish, pause and platform pause block, quiet hours block, daily cap counts all posts, state change after queueing removes the draft, editing removes it, no double scheduling, isolation; notifications once per event, no flood from old messages, follow-ups/failures/expired accounts, read and read-all, isolation; plan ordering, gaps, clear day, scheduled today; tick survives a failing step; strategist refuses below 5 posts without an AI call, keeps only evidence-backed recommendations, resolves values itself, flags causal wording, caps confidence, saves nothing when nothing is backed, 502/503 handling, isolation; reports unavailable without SMTP, owner-only recipient, HTML escaping, AI analysis labelled, weekly timing, failure handling, validation. Browser checks (Automation tabs, bell with a real notification, dashboard Today card, strategist refusal message); test data removed afterwards.
+**UNTESTED LIVE:** auto-published posts reaching a real platform, real SMTP delivery, and the strategist with a real model (all three are simulated in tests).
+**Known limitations:** auto-queue is per draft by design (no "publish anything routine" mode); the daily cap counts manual posts too; notifications are in-app only; the weekly report sends at 08:00 workspace time on the chosen weekday and only while the app is running; the plan's best-time hint needs 15 measured posts.
+
 ## Phase 3 (old plan) — Publishing (LinkedIn, X)
 - [ ] Decide X API tier (paid vs fallback)
 - [ ] Apply for LinkedIn product access

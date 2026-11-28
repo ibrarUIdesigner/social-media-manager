@@ -11,6 +11,7 @@ import { ErrorBoundary } from '../ui/States'
 import { Tooltip } from '../ui/Tooltip'
 import { CommandPalette } from './CommandPalette'
 import { NAV } from './nav'
+import { NotificationBell } from './NotificationBell'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 
 const COLLAPSE_KEY = 'bp-sidebar-collapsed'
@@ -104,6 +105,7 @@ export function AppShell() {
               {paused === undefined ? '...' : paused ? 'Paused' : 'Running'}
             </Link>
           </Tooltip>
+          <NotificationBell />
           <button onClick={() => setPref(resolved === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${resolved === 'dark' ? 'light' : 'dark'} theme`}
             className="grid size-9 place-items-center rounded-input text-muted hover:bg-surface hover:text-ink">
             <AnimatePresence mode="wait" initial={false}>

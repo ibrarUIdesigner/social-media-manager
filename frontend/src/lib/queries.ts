@@ -6,6 +6,7 @@ import {
   type MediaAsset, type ReviewEntry, type CalendarEntry, type Attempt, type Automation, upload,
   type AnalyticsOverview, type PostMetricsRow, type BestTimes, type SyncSummary,
   type InboxItem, type InboxDetail, type InboxSummary, type InboxSyncResult, type InboxStatus, type InboxIntent, type Reply,
+  type AppNotification, type AutoStatus, type DailyPlan, type NotificationList, type ReportPreview, type ReportSettings, type StrategyReport,
   type IdeasResult, type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
 } from './api'
 import { useWorkspace } from './session'
@@ -356,5 +357,72 @@ export function useLeadMutations() {
     patch: useMutation({ mutationFn: (v: { id: string; body: Record<string, unknown> }) => patch<LeadDetail>(`/leads/${v.id}`, v.body), onSuccess: done }),
     stage: useMutation({ mutationFn: (v: { id: string; stage: LeadStage; note?: string; lost_reason?: string; value_amount?: number | null }) => post<LeadDetail>(`/leads/${v.id}/stage`, { stage: v.stage, note: v.note ?? '', lost_reason: v.lost_reason ?? '', value_amount: v.value_amount ?? null }), onSuccess: done }),
     note: useMutation({ mutationFn: (v: { id: string; note: string }) => post<LeadDetail>(`/leads/${v.id}/notes`, { note: v.note }), onSuccess: done }),
+  }
+}
+
+// ---------------------------------------------------------------- automation (phase 7)
+export function useNotifications() {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['notifications', active.id], queryFn: () => get<NotificationList>('/notifications'), refetchInterval: 60_000 })
+}
+export function useNotificationActions() {
+  const { active } = useWorkspace()
+  const qc = useQueryClient()
+  const done = () => void qc.invalidateQueries({ queryKey: ['notifications', active.id] })
+  return {
+    read: useMutation({ mutationFn: (id: string) => post<{ unread: number }>(`/notifications/${id}/read`), onSuccess: done }),
+    readAll: useMutation({ mutationFn: () => post<{ unread: number }>('/notifications/read-all'), onSuccess: done }),
+    refresh: useMutation({ mutationFn: () => post<{ created: number; unread: number }>('/notifications/refresh'), onSuccess: done }),
+  }
+}
+export type { AppNotification }
+
+export function usePlan() {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['plan', active.id], queryFn: () => get<DailyPlan>('/plan/today'), refetchInterval: 120_000 })
+}
+
+export function useAutoStatus() {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['auto', active.id], queryFn: () => get<AutoStatus>('/automation/auto') })
+}
+export function useAutoActions() {
+  const { active } = useWorkspace()
+  const qc = useQueryClient()
+  const done = (data: AutoStatus) => { qc.setQueryData(['auto', active.id], data); void qc.invalidateQueries({ queryKey: ['audit', active.id] }) }
+  return {
+    platform: useMutation({ mutationFn: (v: { platform: Platform; enabled?: boolean; daily_cap?: number }) => patch<AutoStatus>(`/automation/auto/${v.platform}`, { enabled: v.enabled, daily_cap: v.daily_cap }), onSuccess: done }),
+    queue: useMutation({ mutationFn: (v: { id: string; queued: boolean }) => post<AutoStatus>(`/variants/${v.id}/auto-queue`, { queued: v.queued }), onSuccess: done }),
+  }
+}
+
+export function useStrategies() {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['strategy', active.id], queryFn: () => get<StrategyReport[]>('/strategy') })
+}
+export function useStrategyGenerate() {
+  const { active } = useWorkspace()
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (days: number) => post<StrategyReport>('/strategy/generate', { days }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['strategy', active.id] }); void qc.invalidateQueries({ queryKey: ['usage', active.id] }) },
+  })
+}
+
+export function useReportSettings() {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['report-settings', active.id], queryFn: () => get<ReportSettings>('/reports/settings') })
+}
+export function useReportPreview(enabled: boolean) {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['report-preview', active.id], queryFn: () => get<ReportPreview>('/reports/preview'), enabled })
+}
+export function useReportActions() {
+  const { active } = useWorkspace()
+  const qc = useQueryClient()
+  const done = () => { void qc.invalidateQueries({ queryKey: ['report-settings', active.id] }); void qc.invalidateQueries({ queryKey: ['report-preview', active.id] }) }
+  return {
+    save: useMutation({ mutationFn: (b: { enabled?: boolean; weekday?: number; include_strategy?: boolean }) => put<ReportSettings>('/reports/settings', b), onSuccess: done }),
+    sendNow: useMutation({ mutationFn: () => post<{ sent_to: string }>('/reports/send-now'), onSettled: done }),
   }
 }

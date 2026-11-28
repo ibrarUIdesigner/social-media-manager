@@ -7,7 +7,7 @@ import { Tooltip } from '../../components/ui/Tooltip'
 import { Badge, ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { Button } from '../../components/ui/Button'
 import { cn } from '../../lib/cn'
-import { useAccounts, useCalendar, useFacts, useOverview, usePostRows, useProfile, useSync } from '../../lib/queries'
+import { usePlan, useAccounts, useCalendar, useFacts, useOverview, usePostRows, useProfile, useSync } from '../../lib/queries'
 import { useToast } from '../../components/ui/Toast'
 import { DayBars, FollowersChart } from '../analytics/charts'
 import { ago, fmtNum, fmtPct, reasonText } from '../analytics/format'
@@ -16,6 +16,7 @@ import { addDays, startOfWeek } from '../calendar/dates'
 import { useWorkspace } from '../../lib/session'
 import type { BusinessKpi } from '../../lib/api'
 import { fmtMoney } from '../engagement/shared'
+import { PlanList } from '../automation/PlanTab'
 
 const NO_ACCOUNT = 'No social account is connected yet. Metrics appear after account connection and the first metrics sync.'
 const NO_LEADS = 'Waiting for data. Leads and revenue come from the records you keep on the Leads page. Nothing is estimated.'
@@ -48,6 +49,7 @@ export function HomePage() {
   const facts = useFacts()
   const accounts = useAccounts()
   const overview = useOverview(30)
+  const plan = usePlan()
   const top = usePostRows(30, '', 'engagement_rate_impressions')
   const sync = useSync()
   const toast = useToast()
@@ -135,6 +137,18 @@ export function HomePage() {
             ))}
           </div>
         </motion.section>
+      )}
+
+      {plan.data && plan.data.items.length > 0 && (
+        <section aria-label="Today">
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between border-b border-line px-5 py-3">
+              <h2 className="text-h2">Today</h2>
+              <Link to="/automation" className="inline-flex items-center gap-1 text-small font-medium text-brand-ink hover:underline">Open plan <ArrowRight className="size-4" aria-hidden /></Link>
+            </div>
+            <PlanList items={plan.data.items.slice(0, 4)} />
+          </Card>
+        </section>
       )}
 
       {/* North-star: the one panel allowed to be loud */}

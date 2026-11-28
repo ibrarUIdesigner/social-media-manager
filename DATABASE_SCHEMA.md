@@ -59,3 +59,11 @@ No analytics numbers are inserted by seed data in production.
 
 ## Migrations
 Alembic, one migration per phase minimum. Each migration is reversible and noted in `TASK_TRACKER.md`.
+
+## Automation (Phase 7)
+**automation_settings** (added): auto_publish_routine (default false, platform rows only), auto_daily_cap (default 1)
+**post_variants** (added): auto_queue (user opted this draft in to automatic publishing; cleared by any edit)
+**notifications**: workspace_id, kind, severity (`info`|`warn`|`urgent`), title, body, link, dedupe_key (unique per workspace), read_at
+**daily_plans**: workspace_id, plan_date (unique per workspace), items (json) — built from the workspace's own records
+**strategy_reports**: workspace_id, user_id, period_days, summary, recommendations (json, each with evidence resolved by the server), missing_data (json), sample (json), ai_metadata (json)
+**report_settings**: workspace_id (unique), enabled, weekday, include_strategy, last_sent_at, last_error — the recipient is always the owner's account email

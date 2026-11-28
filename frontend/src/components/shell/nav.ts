@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BadgeCheck, CalendarDays, FileText, Home, Image, Inbox, Map, Palette, PenLine, Plug, Send, ShieldCheck, Sparkles, Users, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, BadgeCheck, CalendarDays, FileText, Home, Image, Inbox, Map, Palette, PenLine, Plug, Send, ShieldCheck, Sparkles, Users, Zap, type LucideIcon } from 'lucide-react'
 
 export interface NavItem { group: string; to: string; label: string; icon: LucideIcon; keywords: string }
 
@@ -12,6 +12,7 @@ export const NAV: NavItem[] = [
   { group: 'Create', to: '/media', label: 'Media', icon: Image, keywords: 'images video upload library assets graphics' },
   { group: 'Engage', to: '/inbox', label: 'Inbox', icon: Inbox, keywords: 'comments mentions messages replies dm reply respond engagement enquiries' },
   { group: 'Engage', to: '/leads', label: 'Leads', icon: Users, keywords: 'pipeline crm clients prospects enquiries attribution revenue follow up won lost' },
+  { group: 'Automate', to: '/automation', label: 'Automation', icon: Zap, keywords: 'plan today auto publish routine queue strategist ai recommendations email report weekly notifications' },
   { group: 'Distribute', to: '/publishing', label: 'Publishing', icon: Send, keywords: 'queue history pause resume retry failed attempts' },
   { group: 'Distribute', to: '/accounts', label: 'Accounts', icon: Plug, keywords: 'connect linkedin x facebook instagram oauth social' },
   { group: 'Brand', to: '/brand', label: 'Brand profile', icon: Palette, keywords: 'identity tone pillars services audience' },

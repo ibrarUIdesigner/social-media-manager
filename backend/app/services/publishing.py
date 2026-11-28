@@ -132,6 +132,7 @@ def reset_to_review(v: PostVariant) -> None:
     """Content changed after approval/scheduling: drop both and require review again."""
     v.scheduled_for = None
     v.next_attempt_at = None
+    v.auto_queue = False  # an edited post must be opted in again
     v.status = "needs_review" if v.importance == "sensitive" else "draft"
 
 

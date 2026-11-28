@@ -89,6 +89,12 @@ def inbox_tick(now: datetime | None = None) -> dict:
     return totals
 
 
+def automation_job() -> dict:
+    from app.services import automation
+
+    return automation.automation_tick()
+
+
 def start_scheduler() -> BackgroundScheduler | None:
     s = get_settings()
     if not s.scheduler_enabled:
@@ -117,6 +123,14 @@ def start_scheduler() -> BackgroundScheduler | None:
         max_instances=1,
         coalesce=True,
         id="inbox-tick",
+    )
+    sched.add_job(
+        automation_job,
+        "interval",
+        minutes=s.automation_interval_minutes,
+        max_instances=1,
+        coalesce=True,
+        id="automation-tick",
     )
     sched.start()
     log.info("Scheduler started (every %ss)", s.scheduler_interval_seconds)

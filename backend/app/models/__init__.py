@@ -220,6 +220,7 @@ class PostVariant(Base, Timestamps):
     attempt_count: Mapped[int] = mapped_column(Integer, default=0)
     last_error: Mapped[str] = mapped_column(Text, default="")
     publish_progress: Mapped[list] = mapped_column(JSON, default=list)  # ids already posted
+    auto_queue: Mapped[bool] = mapped_column(Boolean, default=False)  # user opted this in
     item: Mapped[ContentItem] = relationship(back_populates="variants")
 
 
@@ -310,6 +311,10 @@ class AutomationSetting(Base, Timestamps):
     quiet_start: Mapped[str | None] = mapped_column(String(5), nullable=True)  # "HH:MM"
     quiet_end: Mapped[str | None] = mapped_column(String(5), nullable=True)
     max_retries: Mapped[int] = mapped_column(Integer, default=3)
+    # Phase 7. Off by default; only affects the per-platform row. Only drafts the user put
+    # in the auto-queue are ever published automatically.
+    auto_publish_routine: Mapped[bool] = mapped_column(Boolean, default=False)
+    auto_daily_cap: Mapped[int] = mapped_column(Integer, default=1)
 
 
 class PostMetricRaw(Base):
@@ -489,3 +494,59 @@ class LeadEvent(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     actor_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=_now, index=True)
+
+
+class Notification(Base, Timestamps):
+    """In-app notification. `dedupe_key` makes every event notify once per workspace."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (UniqueConstraint("workspace_id", "dedupe_key"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(24))
+    severity: Mapped[str] = mapped_column(String(8), default="info")  # info | warn | urgent
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text, default="")
+    link: Mapped[str] = mapped_column(String(200), default="")
+    dedupe_key: Mapped[str] = mapped_column(String(160))
+    read_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class DailyPlan(Base, Timestamps):
+    """What needs attention today, built from the workspace's own data (no AI, no guessing)."""
+
+    __tablename__ = "daily_plans"
+    __table_args__ = (UniqueConstraint("workspace_id", "plan_date"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    plan_date: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD in the workspace timezone
+    items: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class StrategyReport(Base, Timestamps):
+    """AI analysis of measured data. Each recommendation cites metric ids that exist in the
+    data bundle; the cited values are resolved by the server, not typed by the model."""
+
+    __tablename__ = "strategy_reports"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    user_id: Mapped[str] = mapped_column(String(36))
+    period_days: Mapped[int] = mapped_column(Integer, default=30)
+    summary: Mapped[str] = mapped_column(Text, default="")
+    recommendations: Mapped[list] = mapped_column(JSON, default=list)
+    missing_data: Mapped[list] = mapped_column(JSON, default=list)
+    sample: Mapped[dict] = mapped_column(JSON, default=dict)
+    ai_metadata: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class ReportSetting(Base, Timestamps):
+    """Weekly email report to the owner's own address. Needs SMTP configured on the server."""
+
+    __tablename__ = "report_settings"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), unique=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    weekday: Mapped[int] = mapped_column(Integer, default=0)  # 0 = Monday, workspace timezone
+    include_strategy: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_error: Mapped[str] = mapped_column(Text, default="")

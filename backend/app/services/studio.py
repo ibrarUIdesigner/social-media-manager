@@ -307,6 +307,7 @@ def regenerate_variant(
         rv.media_suggestion,
     )
     v.ai_metadata = _meta(res, item.mode, instruction)
+    v.auto_queue = False  # new text must be opted in to auto-publish again
     for k, val in ev.items():
         setattr(v, k, val)
     refresh_item_importance(db, item)
@@ -339,6 +340,7 @@ def edit_variant(
         v.scheduled_for = None
         v.next_attempt_at = None
     v.body, v.hashtags, v.cta, v.media_suggestion = body, hashtags, cta, media_suggestion
+    v.auto_queue = False  # changed text must be opted in to auto-publish again
     stored = [{"text": c["text"], "fact_id": c.get("fact_id")} for c in v.claims]
     ev = evaluate(
         db, ws.id, body=body, cta=cta, claims=stored, exclude_variant_id=v.id, platform=v.platform

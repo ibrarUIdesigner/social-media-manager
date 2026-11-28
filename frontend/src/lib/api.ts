@@ -278,3 +278,34 @@ export interface IdeasResult {
   ideas: PostIdea[]
   based_on: { verified_facts: number; recent_posts: number; measured_top_posts: number; audience_questions: number }
 }
+
+// ---------------------------------------------------------------- automation (phase 7)
+export interface AppNotification {
+  id: string; kind: string; severity: 'info' | 'warn' | 'urgent'; title: string; body: string
+  link: string; created_at: string; read: boolean
+}
+export interface NotificationList { unread: number; items: AppNotification[] }
+export interface PlanItem { kind: string; title: string; detail: string; link: string; priority: 'high' | 'normal' | 'low' }
+export interface DailyPlan { date: string; items: PlanItem[]; generated_at: string }
+export interface AutoCandidate { id: string; title: string; platform: Platform; body: string; queued: boolean; blockers: string[] }
+export interface AutoStatus {
+  workspace_paused: boolean
+  platforms: { platform: Platform; enabled: boolean; daily_cap: number; account_connected: boolean; paused: boolean }[]
+  queue: AutoCandidate[]; candidates: AutoCandidate[]
+}
+export interface Evidence { id: string; label: string; value: number | string | null; coverage: string | null }
+export interface Recommendation {
+  action: string; rationale: string; type: 'observation' | 'correlation' | 'experiment'
+  confidence: 'low' | 'medium' | 'high'; causal_language: boolean; evidence: Evidence[]
+}
+export interface StrategyReport {
+  id: string; created_at: string; period_days: number; summary: string; recommendations: Recommendation[]
+  missing_data: { id: string; label: string; reason: string }[]
+  sample: { measured_posts: number; days: number; metrics_given: number; metrics_missing: number; recommendations_dropped: number }
+  model: string | null
+}
+export interface ReportSettings {
+  enabled: boolean; weekday: number; weekday_name: string; include_strategy: boolean; last_sent_at: string | null
+  last_error: string; smtp_configured: boolean; recipient: string; send_hour: number
+}
+export interface ReportPreview { subject: string; sections: { title: string; lines: string[]; note: string }[] }
