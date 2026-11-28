@@ -241,6 +241,7 @@ def image_prompt(
             body=body.body,
             cta=body.cta,
             hashtags=body.hashtags,
+            include_text=body.include_text,
         )
     except AIUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc

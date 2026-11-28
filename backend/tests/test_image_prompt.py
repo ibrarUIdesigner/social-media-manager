@@ -102,3 +102,31 @@ def test_image_prompt_sees_full_post_context_including_unsaved_edits(client, ai)
     assert "Why queues beat cron" in sent and "Architecture" in sent
     assert "Reply with your stack" in sent and "retries" in sent
     assert r.json()["body"] == "Saved body about queues."  # nothing saved from the override
+
+
+def test_image_prompt_asks_for_headline_and_cta_text_unless_switched_off(client, ai):
+    hh = setup(client)
+    ai.reply = reply(
+        variant("linkedin", "Stop building for a million users.", cta="Ship this week")
+    )
+    vid = gen(client, hh, platforms=["linkedin"]).json()["variants"][0]["id"]
+    ai.reply = (
+        'Bold headline "Ship first, scale later" top-left, slate background, teal accents, 16:9'
+    )
+    assert client.post(f"/api/variants/{vid}/image-prompt", json={}, headers=hh).status_code == 200
+    on = ai.calls[-1][1]
+    assert "HEADLINE" in on and "CTA" in on and "Do not put any text" not in on
+    assert (
+        client.post(
+            f"/api/variants/{vid}/image-prompt", json={"include_text": False}, headers=hh
+        ).status_code
+        == 200
+    )
+    off = ai.calls[-1][1]
+    assert "Do not put any text" in off and "HEADLINE" not in off
+
+
+def test_parse_keeps_inner_quotes_but_strips_a_wrapping_pair():
+    kept = parse_image_prompt('Headline "Ship first" in bold white on slate, 16:9 aspect ratio')
+    assert '"Ship first"' in kept
+    assert not parse_image_prompt('"A calm desk scene with soft light, 4:5 ratio"').startswith('"')

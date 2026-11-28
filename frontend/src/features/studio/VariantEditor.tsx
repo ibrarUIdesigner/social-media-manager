@@ -42,12 +42,13 @@ function ImagePromptCard({ v, body, cta, tags }: { v: Variant; body: string; cta
   const [text, setText] = useState(saved)
   const [style, setStyle] = useState('')
   const [extra, setExtra] = useState('')
+  const [withText, setWithText] = useState(true)
   useEffect(() => setText(saved), [saved])
   const err = m.imagePrompt.error instanceof ApiError ? m.imagePrompt.error : m.imagePrompt.error ? new ApiError(0, 'Something went wrong') : null
 
   const generate = () => {
     const instruction = [style && `Visual style: ${style}.`, extra.trim()].filter(Boolean).join(' ')
-    m.imagePrompt.mutate({ id: v.id, instruction, body, cta, hashtags: tags }, { onSuccess: () => toast.success(saved ? 'New image prompt written' : 'Image prompt written') })
+    m.imagePrompt.mutate({ id: v.id, instruction, body, cta, hashtags: tags, includeText: withText }, { onSuccess: () => toast.success(saved ? 'New image prompt written' : 'Image prompt written') })
   }
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); toast.success('Image prompt copied') } catch { toast.error('Clipboard is not available here') }
@@ -67,7 +68,7 @@ function ImagePromptCard({ v, body, cta, tags }: { v: Variant; body: string; cta
         <div className="rounded-card border border-dashed border-line bg-surface-sunken/40 px-4 py-5 text-center">
           <span className="mx-auto grid size-10 place-items-center rounded-full bg-brand-soft text-brand-ink"><Wand2 className="size-4" aria-hidden /></span>
           <p className="mt-2 text-small font-medium">No image prompt yet</p>
-          <p className="mx-auto mt-0.5 max-w-sm text-caption text-ink-muted">Written from this post's full text, topic, pillar, CTA and hashtags (including unsaved edits), ready to paste into Midjourney, DALL·E, Imagen or any image model.</p>
+          <p className="mx-auto mt-0.5 max-w-sm text-caption text-ink-muted">Written from this post's full text, topic, pillar, CTA and hashtags (including unsaved edits), with on-image headline and CTA, ready to paste into Midjourney, DALL·E, Imagen or any image model.</p>
         </div>
       )}
 
@@ -78,6 +79,10 @@ function ImagePromptCard({ v, body, cta, tags }: { v: Variant; body: string; cta
               className={cn('rounded-full border px-2.5 py-1 text-caption transition-colors', style === s ? 'border-brand/50 bg-brand-soft text-brand-ink' : 'border-line text-ink-muted hover:text-ink')}>{s}</button>
           ))}
         </div>
+        <label className="flex items-start gap-2 text-small">
+          <input type="checkbox" checked={withText} onChange={(e) => setWithText(e.target.checked)} className="mt-1 size-4 accent-[var(--brand)]" />
+          <span>Put a headline, subline and call to action on the image<span className="block text-caption text-ink-muted">Taken from your post. Needs an image model that renders text well (GPT Image, Imagen, Ideogram, Nano Banana). Check the spelling in the result.</span></span>
+        </label>
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-48 flex-1"><input aria-label="Image direction" value={extra} maxLength={300} onChange={(e) => setExtra(e.target.value)} placeholder="Optional: colours, mood, what must appear" className={cn(controlCls, "w-full")} /></div>
           <Button variant={saved ? 'secondary' : 'primary'} loading={m.imagePrompt.isPending} icon={saved ? <RefreshCw className="size-4" /> : <Sparkles className="size-4" />} onClick={generate}>

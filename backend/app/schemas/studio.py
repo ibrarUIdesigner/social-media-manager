@@ -68,6 +68,7 @@ class ImagePromptIn(BaseModel):
     body: str | None = Field(default=None, max_length=10000)
     cta: str | None = Field(default=None, max_length=1000)
     hashtags: list[str] | None = Field(default=None, max_length=30)
+    include_text: bool = True  # headline, subline and CTA written onto the image
 
 
 class UsageFeatureOut(BaseModel):

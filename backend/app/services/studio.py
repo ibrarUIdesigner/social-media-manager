@@ -329,6 +329,7 @@ def generate_image_prompt(
     body: str | None = None,
     cta: str | None = None,
     hashtags: list[str] | None = None,
+    include_text: bool = True,
 ) -> PostVariant:
     """Write (or rewrite) only the image prompt; text, review state and schedule are untouched.
 
@@ -349,6 +350,7 @@ def generate_image_prompt(
         audience=item.target_audience,
         cta=v.cta if cta is None else cta,
         hashtags=v.hashtags if hashtags is None else hashtags,
+        include_text=include_text,
     )
     try:
         res = provider.generate(system, prompt, max_tokens=600)

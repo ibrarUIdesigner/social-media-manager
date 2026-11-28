@@ -140,8 +140,8 @@ export function useStudioMutations() {
     }),
     // Only the image prompt changes, so no refetch of the draft is needed beyond the usage counters.
     imagePrompt: useMutation({
-      mutationFn: (v: { id: string; instruction: string; body?: string; cta?: string; hashtags?: string[] }) =>
-        post<Variant>(`/variants/${v.id}/image-prompt`, { instruction: v.instruction, body: v.body, cta: v.cta, hashtags: v.hashtags }),
+      mutationFn: (v: { id: string; instruction: string; body?: string; cta?: string; hashtags?: string[]; includeText?: boolean }) =>
+        post<Variant>(`/variants/${v.id}/image-prompt`, { instruction: v.instruction, body: v.body, cta: v.cta, hashtags: v.hashtags, include_text: v.includeText ?? true }),
       onSuccess: refresh,
     }),
     remove: useMutation({ mutationFn: (id: string) => del(`/content/${id}`), onSuccess: refresh }),
