@@ -35,7 +35,7 @@ function Section({ title, hint, action, children, className }: { title: string; 
 }
 
 /** A text-to-image prompt written for this exact post. Generated on demand by its own AI call, so it works for any draft. */
-function ImagePromptCard({ v }: { v: Variant }) {
+function ImagePromptCard({ v, body, cta, tags }: { v: Variant; body: string; cta: string; tags: string[] }) {
   const toast = useToast()
   const m = useStudioMutations()
   const saved = typeof v.ai_metadata.image_prompt === 'string' ? v.ai_metadata.image_prompt : ''
@@ -47,7 +47,7 @@ function ImagePromptCard({ v }: { v: Variant }) {
 
   const generate = () => {
     const instruction = [style && `Visual style: ${style}.`, extra.trim()].filter(Boolean).join(' ')
-    m.imagePrompt.mutate({ id: v.id, instruction }, { onSuccess: () => toast.success(saved ? 'New image prompt written' : 'Image prompt written') })
+    m.imagePrompt.mutate({ id: v.id, instruction, body, cta, hashtags: tags }, { onSuccess: () => toast.success(saved ? 'New image prompt written' : 'Image prompt written') })
   }
   const copy = async () => {
     try { await navigator.clipboard.writeText(text); toast.success('Image prompt copied') } catch { toast.error('Clipboard is not available here') }
@@ -67,7 +67,7 @@ function ImagePromptCard({ v }: { v: Variant }) {
         <div className="rounded-card border border-dashed border-line bg-surface-sunken/40 px-4 py-5 text-center">
           <span className="mx-auto grid size-10 place-items-center rounded-full bg-brand-soft text-brand-ink"><Wand2 className="size-4" aria-hidden /></span>
           <p className="mt-2 text-small font-medium">No image prompt yet</p>
-          <p className="mx-auto mt-0.5 max-w-sm text-caption text-ink-muted">Get a ready-to-paste prompt for Midjourney, DALL·E, Imagen or any other image model, written for this post and platform.</p>
+          <p className="mx-auto mt-0.5 max-w-sm text-caption text-ink-muted">Written from this post's full text, topic, pillar, CTA and hashtags (including unsaved edits), ready to paste into Midjourney, DALL·E, Imagen or any image model.</p>
         </div>
       )}
 
@@ -165,7 +165,7 @@ export function VariantEditor({ v, rule, profile, onNext }: { v: Variant; rule: 
           <Section title="Visual" hint={`Image or video for ${rule.label}: ${rule.media_format}`}>
             <div className="space-y-2">
               <p className="eyebrow">Image prompt</p>
-              <ImagePromptCard v={v} />
+              <ImagePromptCard v={v} body={body} cta={cta} tags={tags} />
             </div>
             <div className="space-y-2 border-t border-line pt-4">
               <p className="eyebrow">Attached media {rule.media_required ? '(required)' : '(optional)'}</p>

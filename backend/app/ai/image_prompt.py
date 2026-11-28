@@ -24,7 +24,19 @@ _RATIO = {
 
 
 def build_prompts(
-    db: Session, workspace_id: str, *, platform: str, body: str, media_hint: str, instruction: str
+    db: Session,
+    workspace_id: str,
+    *,
+    platform: str,
+    body: str,
+    media_hint: str,
+    instruction: str,
+    title: str = "",
+    topic: str = "",
+    pillar: str = "",
+    audience: str = "",
+    cta: str = "",
+    hashtags: list[str] | None = None,
 ) -> tuple[str, str]:
     system, _ = build_system_prompt(db, workspace_id)
     system = system.replace(
@@ -39,12 +51,22 @@ def build_prompts(
     )
     label = RULES.get(platform, {}).get("label", platform)
     user = f"""Write ONE ready-to-paste prompt for a text-to-image model that produces the visual
-for this {label} post.
+for this {label} post. Base it on the specific subject, ideas and mood of the post text
+below, not on generic imagery for the industry.
 
-POST TEXT:
+POST TEXT (the full post as it will be published):
 \"\"\"
-{body[:3000]}
+{body[:8000]}
 \"\"\"
+Post title: {title or "(none)"}
+Original topic or source the post was written from:
+\"\"\"
+{topic[:2000] or "(none)"}
+\"\"\"
+Content pillar: {pillar or "(none)"}
+Target audience: {audience or "(brand audience)"}
+Call to action in the post: {cta or "(none)"}
+Hashtags: {", ".join(hashtags or []) or "(none)"}
 Media idea already noted by the owner: {media_hint or "(none)"}
 Extra instruction: {instruction or "(none)"}
 

@@ -325,15 +325,30 @@ def generate_image_prompt(
     provider: AIProvider,
     v: PostVariant,
     instruction: str,
+    *,
+    body: str | None = None,
+    cta: str | None = None,
+    hashtags: list[str] | None = None,
 ) -> PostVariant:
-    """Write (or rewrite) only the image prompt; text, review state and schedule are untouched."""
+    """Write (or rewrite) only the image prompt; text, review state and schedule are untouched.
+
+    The editor's current, possibly unsaved, text can be passed so the prompt matches what the
+    owner sees. It is used for this call only and never saved.
+    """
+    item = db.get(ContentItem, v.content_item_id)
     system, prompt = image_prompt_ai.build_prompts(
         db,
         ws.id,
         platform=v.platform,
-        body=v.body,
+        body=body if body and body.strip() else v.body,
         media_hint=v.media_suggestion,
         instruction=instruction,
+        title=item.title,
+        topic=item.brief,
+        pillar=item.pillar,
+        audience=item.target_audience,
+        cta=v.cta if cta is None else cta,
+        hashtags=v.hashtags if hashtags is None else hashtags,
     )
     try:
         res = provider.generate(system, prompt, max_tokens=600)

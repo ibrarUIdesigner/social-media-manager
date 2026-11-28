@@ -75,3 +75,30 @@ def test_image_prompt_endpoint_errors_are_clear_and_nothing_is_saved(client, ai)
     ).json()
     assert not got["variants"][0]["ai_metadata"].get("image_prompt")
     assert client.post("/api/variants/nope/image-prompt", json={}, headers=hh).status_code == 404
+
+
+def test_image_prompt_sees_full_post_context_including_unsaved_edits(client, ai):
+    hh = setup(client)
+    ai.reply = reply(
+        variant(
+            "linkedin", "Saved body about queues.", hashtags=["queues"], cta="Reply with your stack"
+        )
+    )
+    v = gen(client, hh, platforms=["linkedin"], pillar="Architecture", brief="Why queues beat cron")
+    vid = v.json()["variants"][0]["id"]
+    ai.reply = "A tidy conveyor of glowing tickets flowing into three workers, teal palette, soft light, 16:9"
+    r = client.post(
+        f"/api/variants/{vid}/image-prompt",
+        json={
+            "instruction": "",
+            "body": "Edited body about retries and dead letters.",
+            "hashtags": ["retries"],
+        },
+        headers=hh,
+    )
+    assert r.status_code == 200
+    sent = ai.calls[-1][1]
+    assert "Edited body about retries" in sent and "Saved body about queues" not in sent
+    assert "Why queues beat cron" in sent and "Architecture" in sent
+    assert "Reply with your stack" in sent and "retries" in sent
+    assert r.json()["body"] == "Saved body about queues."  # nothing saved from the override

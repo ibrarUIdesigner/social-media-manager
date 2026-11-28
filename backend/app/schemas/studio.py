@@ -62,6 +62,14 @@ class RegenerateIn(BaseModel):
     instruction: str = Field(default="", max_length=500)
 
 
+class ImagePromptIn(BaseModel):
+    instruction: str = Field(default="", max_length=500)
+    # The editor's current text, so the prompt matches what the owner sees (not saved).
+    body: str | None = Field(default=None, max_length=10000)
+    cta: str | None = Field(default=None, max_length=1000)
+    hashtags: list[str] | None = Field(default=None, max_length=30)
+
+
 class UsageFeatureOut(BaseModel):
     feature: str
     calls: int

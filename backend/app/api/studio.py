@@ -18,6 +18,7 @@ from app.models import AIUsage, ContentItem, PostVariant, PublishAttempt, User, 
 from app.schemas.studio import (
     ContentItemOut,
     GenerateIn,
+    ImagePromptIn,
     RegenerateIn,
     UsageFeatureOut,
     UsageOut,
@@ -222,7 +223,7 @@ def regenerate(
 @router.post("/variants/{variant_id}/image-prompt", response_model=VariantOut)
 def image_prompt(
     variant_id: str,
-    body: RegenerateIn,
+    body: ImagePromptIn,
     ws: Workspace = Depends(current_workspace),
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
@@ -230,7 +231,17 @@ def image_prompt(
     """Write only the image prompt for this version. Works on any draft, never edits the post."""
     v = _variant(db, ws, variant_id)
     try:
-        v = studio.generate_image_prompt(db, user, ws, get_ai_provider(), v, body.instruction)
+        v = studio.generate_image_prompt(
+            db,
+            user,
+            ws,
+            get_ai_provider(),
+            v,
+            body.instruction,
+            body=body.body,
+            cta=body.cta,
+            hashtags=body.hashtags,
+        )
     except AIUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc
     except studio.GenerationError as exc:
