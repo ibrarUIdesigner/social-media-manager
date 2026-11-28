@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Badge, EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
+import { Select, Switch, controlCls } from '../../components/ui/Controls'
 import { ConfirmDialog } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/Toast'
 import { ApiError, type Attempt, type AutomationRow, type Platform, type ReviewEntry } from '../../lib/api'
@@ -33,16 +34,19 @@ export function PublishingPage() {
   const paused = g.is_paused
 
   return (
-    <>
-      <PageHeader title="Publishing" subtitle="Pause or resume, see what is queued, and review every attempt." />
+    <div className="space-y-8">
+      <PageHeader eyebrow="Publishing" title="Control room" subtitle="Pause or resume, see what is queued, and review every attempt." />
 
-      <motion.div layout className={cn('mb-6 flex flex-wrap items-center justify-between gap-4 rounded-card border p-5', paused ? 'border-warning/50 bg-warning/10' : 'border-success/40 bg-success/10')}>
-        <div className="flex items-center gap-3">
-          {paused ? <CirclePause className="size-8 text-warning" aria-hidden /> : <CirclePlay className="size-8 text-success" aria-hidden />}
+      <motion.div layout className={cn('relative -mt-2 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-card border p-5 shadow-xs', paused ? 'border-warning/50 bg-warning-soft' : 'border-success/40 bg-success-soft')}>
+        <div className="flex items-center gap-4">
+          <span className={cn('relative grid size-12 place-items-center rounded-full', paused ? 'bg-warning/20 text-warning-ink' : 'bg-success/20 text-success-ink')}>
+            {!paused && <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-success/20" />}
+            {paused ? <CirclePause className="relative size-6" aria-hidden /> : <CirclePlay className="relative size-6" aria-hidden />}
+          </span>
           <div>
-            <p className="text-lg font-semibold">{paused ? 'Publishing is paused' : 'Publishing is running'}</p>
-            <p className="text-sm text-muted">{paused ? `${g.paused_reason || 'Nothing will be posted.'} Scheduled posts wait safely and are not lost.` : 'Due posts are published automatically about every 30 seconds.'}</p>
-            {!auto.data.scheduler_enabled && <p className="mt-1 text-sm text-danger">The background scheduler is disabled (SCHEDULER_ENABLED=false). Scheduled posts will not go out.</p>}
+            <p className="font-display text-xl">{paused ? 'Publishing is paused' : 'Publishing is running'}</p>
+            <p className="text-sm text-ink-muted">{paused ? `${g.paused_reason || 'Nothing will be posted.'} Scheduled posts wait safely and are not lost.` : 'Due posts are published automatically about every 30 seconds.'}</p>
+            {!auto.data.scheduler_enabled && <p className="mt-1 text-sm text-danger-ink">The background scheduler is disabled (SCHEDULER_ENABLED=false). Scheduled posts will not go out.</p>}
           </div>
         </div>
         {paused
@@ -51,10 +55,12 @@ export function PublishingPage() {
               onClick={() => set.mutate({ platform: null, patch: { is_paused: true, paused_reason: 'Paused by you.' } }, { onSuccess: () => toast.success('Publishing paused'), onError: fail })}>Pause all publishing</Button>}
       </motion.div>
 
-      <h2 className="mb-3 text-base">Platforms</h2>
-      <div className="mb-8 grid gap-3 lg:grid-cols-2">
-        {auto.data.platforms.map((r) => <PlatformRow key={r.platform} row={r} />)}
-      </div>
+      <section aria-label="Platforms">
+        <h2 className="mb-3 text-h2">Platforms</h2>
+        <div className="grid gap-3 lg:grid-cols-2">
+          {auto.data.platforms.map((r) => <PlatformRow key={r.platform} row={r} />)}
+        </div>
+      </section>
 
       <Queue />
       <History />
@@ -63,7 +69,7 @@ export function PublishingPage() {
         body="Posts that are due will be published to your connected accounts. Anything scheduled for later still waits for its time."
         confirmLabel="Resume publishing"
         onConfirm={() => set.mutate({ platform: null, patch: { is_paused: false } }, { onSuccess: () => toast.success('Publishing resumed'), onError: fail })} />
-    </>
+    </div>
   )
 }
 
@@ -81,18 +87,16 @@ function PlatformRow({ row }: { row: AutomationRow }) {
     else Object.assign(patch, { clear_quiet_hours: true })
     set.mutate({ platform: p, patch }, { onSuccess: () => toast.success(`${PLATFORM_LABEL[p]} limits saved`), onError: fail })
   }
-  const field = 'h-9 rounded-input border border-border bg-surface px-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30'
+  const field = controlCls
   return (
-    <Card className="p-4">
+    <Card className="relative overflow-hidden p-4 pl-5">
+      <span aria-hidden className={cn('absolute inset-y-0 left-0 w-1 transition-opacity', row.is_paused && 'opacity-30')} style={{ background: PLATFORM_DOT[p] }} />
       <div className="flex items-center justify-between">
-        <span className="flex items-center gap-2 font-medium"><span className="size-2.5 rounded-full" style={{ background: PLATFORM_DOT[p] }} aria-hidden />{PLATFORM_LABEL[p]}</span>
-        <button role="switch" aria-checked={!row.is_paused} aria-label={`${row.is_paused ? 'Resume' : 'Pause'} ${PLATFORM_LABEL[p]}`}
-          onClick={() => set.mutate({ platform: p, patch: { is_paused: !row.is_paused } }, { onError: fail })}
-          className={cn('relative h-6 w-11 rounded-full transition-colors', row.is_paused ? 'bg-border' : 'bg-success')}>
-          <motion.span layout transition={{ type: 'spring', stiffness: 600, damping: 35 }} className={cn('absolute top-0.5 size-5 rounded-full bg-white', row.is_paused ? 'left-0.5' : 'right-0.5')} />
-        </button>
+        <span className="flex items-center gap-2 font-semibold"><span className="size-2.5 rounded-full" style={{ background: PLATFORM_DOT[p] }} aria-hidden />{PLATFORM_LABEL[p]}</span>
+        <Switch tone="success" checked={!row.is_paused} label={`${row.is_paused ? 'Resume' : 'Pause'} ${PLATFORM_LABEL[p]}`}
+          onChange={() => set.mutate({ platform: p, patch: { is_paused: !row.is_paused } }, { onError: fail })} />
       </div>
-      <p className="mt-1 text-xs text-muted">{row.is_paused ? 'Paused: posts for this platform are held.' : 'Active when workspace publishing is running.'}</p>
+      <p className="mt-1 text-xs text-ink-muted">{row.is_paused ? 'Paused: posts for this platform are held.' : 'Active when workspace publishing is running.'}</p>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="text-xs text-muted">Daily limit<input type="number" min={1} max={200} value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="None" className={cn(field, 'mt-1 block w-24')} /></label>
         <label className="text-xs text-muted">Quiet from<input type="time" value={qs} onChange={(e) => setQs(e.target.value)} className={cn(field, 'mt-1 block')} /></label>
@@ -116,8 +120,8 @@ function Queue() {
       onError: (e) => { if (e instanceof ApiError && e.message.includes('may already be on the platform')) setNeedConfirm(id); else fail(e) },
     })
   return (
-    <section className="mb-8" aria-label="Queue">
-      <h2 className="mb-3 text-base">Queue</h2>
+    <section aria-label="Queue">
+      <h2 className="mb-3 text-h2">Queue</h2>
       {q.isError ? <ErrorState message="Could not load the queue" onRetry={() => void q.refetch()} /> : !q.data ? <Skeleton className="h-24" /> : q.data.length === 0 ? (
         <Card><EmptyState title="Nothing queued" body="Scheduled, publishing and failed posts show here." action={<Link to="/approvals"><Button>Review drafts</Button></Link>} /></Card>
       ) : (
@@ -137,7 +141,7 @@ function Queue() {
                   </>}
                 </span>
               </div>
-              {e.variant.last_error && <p className={cn('mt-2 text-sm', e.variant.status === 'failed' ? 'text-danger' : 'text-muted')}>{e.variant.last_error}</p>}
+              {e.variant.last_error && <p className={cn('mt-2 text-sm', e.variant.status === 'failed' ? 'text-danger-ink' : 'text-ink-muted')}>{e.variant.last_error}</p>}
             </Card>
           ))}
         </ul>
@@ -155,24 +159,23 @@ function History() {
   return (
     <section aria-label="Publishing history">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-base">History</h2>
-        <select aria-label="Filter by outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)}
-          className="h-9 rounded-input border border-border bg-surface px-2 text-sm">
+        <h2 className="text-h2">History</h2>
+        <Select aria-label="Filter by outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} className="w-44">
           <option value="">All attempts</option><option value="success">Success</option><option value="transient_error">Retryable errors</option>
           <option value="permanent_error">Failed</option><option value="skipped">Skipped</option>
-        </select>
+        </Select>
       </div>
       {h.isError ? <ErrorState message="Could not load history" onRetry={() => void h.refetch()} /> : !h.data ? <Skeleton className="h-32" /> : h.data.length === 0 ? (
         <Card><EmptyState title="No attempts yet" body="Every publishing attempt, successful or not, is recorded here and never deleted." /></Card>
       ) : (
         <Card className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead><tr className="border-b border-border text-xs text-muted">
+            <thead><tr className="eyebrow border-b border-line bg-surface-sunken/60">
               <th className="px-4 py-2 font-medium">When</th><th className="px-2 py-2 font-medium">Post</th><th className="px-2 py-2 font-medium">Platform</th>
               <th className="px-2 py-2 font-medium">Attempt</th><th className="px-2 py-2 font-medium">Outcome</th><th className="px-4 py-2 font-medium">Detail</th></tr></thead>
             <tbody>
               {h.data.map((a) => (
-                <tr key={a.id} className="border-b border-border last:border-0">
+                <tr key={a.id} className="border-b border-line transition-colors last:border-0 hover:bg-surface-sunken/40">
                   <td className="whitespace-nowrap px-4 py-2 text-muted" title={new Date(a.started_at).toLocaleString()}>{timeAgo(a.started_at)}</td>
                   <td className="max-w-48 truncate px-2 py-2">{a.title}</td>
                   <td className="px-2 py-2">{PLATFORM_LABEL[a.platform]}</td>

@@ -1,10 +1,10 @@
-import { ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react'
+import { CalendarClock, CalendarPlus, ChevronLeft, ChevronRight, Clock, ExternalLink } from 'lucide-react'
 import { useMemo, useState, type DragEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Field'
-import { Modal } from '../../components/ui/Modal'
+import { Modal, ModalActions } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/Toast'
 import { ApiError, type CalendarEntry, type ReviewEntry } from '../../lib/api'
 import { cn } from '../../lib/cn'
@@ -181,12 +181,15 @@ function EntryModal({ entry, onClose }: { entry: CalendarEntry; onClose: () => v
   const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong')
   const canMove = entry.status === 'scheduled' && !!entry.account_id
   return (
-    <Modal open onClose={onClose} title={entry.title}>
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2"><span className="size-2.5 rounded-full" style={{ background: PLATFORM_DOT[entry.platform] }} aria-hidden />
-          {PLATFORM_LABEL[entry.platform]}{entry.account_handle ? ` · ${entry.account_handle}` : ''}<StatusBadge status={entry.status} /></div>
-        {entry.when && <p className="text-sm text-muted">{entry.status === 'published' ? 'Published' : 'Scheduled for'} {new Date(entry.when).toLocaleString()}</p>}
-        {entry.last_error && <p className="text-sm text-danger">{entry.last_error}</p>}
+    <Modal open onClose={onClose} title={entry.title} icon={CalendarClock}
+      description={`${PLATFORM_LABEL[entry.platform]}${entry.account_handle ? ` · ${entry.account_handle}` : ''}`}>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-surface-sunken px-3.5 py-3">
+          <span className="size-2.5 rounded-full" style={{ background: PLATFORM_DOT[entry.platform] }} aria-hidden />
+          <StatusBadge status={entry.status} />
+          {entry.when && <span className="inline-flex items-center gap-1.5 text-small text-ink-muted"><Clock className="size-3.5" aria-hidden />{entry.status === 'published' ? 'Published' : 'Scheduled for'} {new Date(entry.when).toLocaleString()}</span>}
+        </div>
+        {entry.last_error && <p role="alert" className="rounded-lg bg-danger-soft px-3.5 py-2.5 text-small text-danger-ink">{entry.last_error}</p>}
         {canMove && (
           <div className="flex items-end gap-2">
             <div className="flex-1"><Input label="Reschedule" type="datetime-local" value={when} min={toLocalInput(new Date())} onChange={(e) => setWhen(e.target.value)} /></div>
@@ -194,11 +197,11 @@ function EntryModal({ entry, onClose }: { entry: CalendarEntry; onClose: () => v
               onClick={() => w.schedule.mutate({ id: entry.variant_id, account_id: entry.account_id as string, scheduled_for: new Date(when).toISOString() }, { onSuccess: () => { toast.success('Rescheduled'); onClose() }, onError: fail })}>Move</Button>
           </div>
         )}
-        <div className="flex flex-wrap justify-between gap-2 pt-1">
-          <Link to={`/studio?item=${entry.item_id}`} className="inline-flex items-center gap-1 text-sm text-accent hover:underline">Open in Studio <ExternalLink className="size-3.5" /></Link>
-          {entry.status === 'scheduled' && <Button variant="secondary" onClick={() => w.cancel.mutate(entry.variant_id, { onSuccess: () => { toast.success('Schedule cancelled'); onClose() }, onError: fail })}>Cancel schedule</Button>}
-        </div>
       </div>
+      <ModalActions>
+        <Link to={`/studio?item=${entry.item_id}`} className="inline-flex items-center gap-1.5 self-center text-small font-medium text-brand-ink hover:underline sm:mr-auto">Open in Studio <ExternalLink className="size-3.5" /></Link>
+        {entry.status === 'scheduled' && <Button variant="secondary" onClick={() => w.cancel.mutate(entry.variant_id, { onSuccess: () => { toast.success('Schedule cancelled'); onClose() }, onError: fail })}>Cancel schedule</Button>}
+      </ModalActions>
     </Modal>
   )
 }
@@ -212,23 +215,24 @@ function PlaceModal({ entry, day, onClose }: { entry: ReviewEntry; day: Date; on
   const [when, setWhen] = useState(toLocalInput(day))
   const chosen = acct || live[0]?.id || ''
   return (
-    <Modal open onClose={onClose} title={`Schedule: ${entry.title}`}>
+    <Modal open onClose={onClose} title="Schedule post" icon={CalendarPlus}
+      description={`${entry.title} · ${PLATFORM_LABEL[entry.variant.platform]}`}>
       <div className="space-y-3">
         {live.length === 0 ? <p className="text-muted">No connected {PLATFORM_LABEL[entry.variant.platform]} account. <Link to="/accounts" className="text-accent hover:underline">Connect one</Link>.</p> : (
           <div className="space-y-1.5">
             <label htmlFor="place-acct" className="block text-sm font-medium">Account</label>
-            <select id="place-acct" value={chosen} onChange={(e) => setAcct(e.target.value)} className="h-9 w-full rounded-input border border-border bg-surface px-2 text-sm">
+            <select id="place-acct" value={chosen} onChange={(e) => setAcct(e.target.value)} className="h-9 w-full rounded-input border border-line bg-surface px-2 text-sm shadow-xs focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15">
               {live.map((a) => <option key={a.id} value={a.id}>{a.handle || a.display_name}</option>)}
             </select>
           </div>
         )}
         <Input label="Publish at" type="datetime-local" value={when} min={toLocalInput(addDays(startOfDay(new Date()), 0))} onChange={(e) => setWhen(e.target.value)} />
-        <div className="flex justify-end gap-2">
+        <ModalActions>
           <Button variant="secondary" onClick={onClose}>Cancel</Button>
           <Button loading={w.schedule.isPending} disabled={!chosen || !when}
             onClick={() => w.schedule.mutate({ id: entry.variant.id, account_id: chosen, scheduled_for: new Date(when).toISOString() }, {
               onSuccess: () => { toast.success('Scheduled'); onClose() }, onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong') })}>Schedule</Button>
-        </div>
+        </ModalActions>
       </div>
     </Modal>
   )

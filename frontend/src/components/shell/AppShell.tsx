@@ -140,7 +140,7 @@ export function AppShell() {
       </div>
 
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
-      <Modal open={more} onClose={() => setMore(false)} title="More">
+      <Modal open={more} onClose={() => setMore(false)} title="More" size="sm">
         <div className="space-y-1">
           {moreItems.map((n) => (
             <button key={n.to} onClick={() => { setMore(false); nav(n.to) }} className="flex h-11 w-full items-center gap-3 rounded-input px-2 hover:bg-surface-sunken">

@@ -25,10 +25,11 @@ export function Card({
   )
 }
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+export function PageHeader({ eyebrow, title, subtitle, actions }: { eyebrow?: string; title: string; subtitle?: string; actions?: ReactNode }) {
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
       <div>
+        {eyebrow && <p className="eyebrow mb-1.5">{eyebrow}</p>}
         <h1 className="text-display-md">{title}</h1>
         {subtitle && <p className="mt-1.5 max-w-2xl text-ink-muted">{subtitle}</p>}
       </div>

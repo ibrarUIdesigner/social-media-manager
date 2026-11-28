@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Badge, ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { Input } from '../../components/ui/Field'
-import { ConfirmDialog, Modal } from '../../components/ui/Modal'
+import { ConfirmDialog, Modal, ModalActions } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/Toast'
 import { ApiError, type AccountStatus, type Platform, type PlatformInfo, type SocialAccount } from '../../lib/api'
 import { timeAgo } from '../../lib/cn'
@@ -195,14 +195,15 @@ export function AccountsPage() {
         })}
       </div>
 
-      <Modal open={!!fallbackFor} onClose={() => setFallbackFor(null)} title={`Fallback mode: ${fallbackFor?.label ?? ''}`}>
+      <Modal open={!!fallbackFor} onClose={() => setFallbackFor(null)} title={`Fallback mode: ${fallbackFor?.label ?? ''}`} icon={FileText}
+        description="Draft and export posts for manual publishing.">
         <form onSubmit={addFallback} className="space-y-4">
-          <p className="text-muted">Without API access you can still draft and export posts for manual publishing. Nothing is posted automatically, and no credentials are needed.</p>
+          <p className="rounded-lg bg-surface-sunken px-3.5 py-3 text-small text-ink-muted">Nothing is posted automatically and no credentials are needed. You copy each approved post and publish it yourself.</p>
           <Input label="Account handle" required value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@yourhandle" />
-          <div className="flex justify-end gap-2">
+          <ModalActions>
             <Button type="button" variant="secondary" onClick={() => setFallbackFor(null)}>Cancel</Button>
             <Button type="submit" loading={m.fallback.isPending} disabled={!handle.trim()}>Add fallback account</Button>
-          </div>
+          </ModalActions>
         </form>
       </Modal>
 

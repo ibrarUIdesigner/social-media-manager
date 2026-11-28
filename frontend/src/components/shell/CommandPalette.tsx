@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Building2, LogOut, Moon, Search, Sun, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { cn } from '../../lib/cn'
 import { useWorkspace } from '../../lib/session'
@@ -44,36 +45,37 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     else if (e.key === 'Escape') onClose()
   }
 
-  return (
+  return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[15vh]"
+        <motion.div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/45 p-4 pt-[14vh] backdrop-blur-sm"
           initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}
           onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
           <motion.div role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKey}
             initial={{ y: -8, scale: 0.98 }} animate={{ y: 0, scale: 1 }} exit={{ y: -8, opacity: 0 }} transition={{ duration: 0.15 }}
-            className="w-full max-w-lg overflow-hidden rounded-modal border border-border bg-surface shadow-card">
-            <div className="flex items-center gap-2 border-b border-border px-3">
-              <Search className="size-4 text-muted" aria-hidden />
+            className="hairline-top w-full max-w-xl overflow-hidden rounded-modal border border-line bg-surface shadow-lg">
+            <div className="flex items-center gap-3 border-b border-line px-4">
+              <Search className="size-4 text-ink-muted" aria-hidden />
               <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages and actions..."
                 aria-label="Search commands" role="combobox" aria-expanded aria-controls="cmd-list"
-                className="h-12 flex-1 bg-transparent outline-none placeholder:text-muted" />
-              <kbd className="rounded border border-border px-1.5 text-xs text-muted">Esc</kbd>
+                className="h-14 flex-1 bg-transparent font-display text-[17px] outline-none placeholder:text-ink-muted/70" />
+              <kbd className="rounded-xs border border-line bg-surface-sunken px-1.5 font-mono text-[11px] text-ink-muted">Esc</kbd>
             </div>
-            <ul id="cmd-list" role="listbox" className="max-h-80 overflow-y-auto p-1.5">
-              {results.length === 0 && <li className="px-3 py-6 text-center text-muted">No matches</li>}
+            <ul id="cmd-list" role="listbox" className="scroll-thin max-h-80 overflow-y-auto p-2">
+              {results.length === 0 && <li className="px-3 py-8 text-center text-ink-muted">No matches</li>}
               {results.map((c, i) => (
                 <li key={c.id} role="option" aria-selected={i === idx} onMouseEnter={() => setIdx(i)} onClick={() => choose(c)}
-                  className={cn('flex cursor-pointer items-center gap-3 rounded-input px-3 py-2', i === idx && 'bg-surface-2')}>
-                  <c.icon className="size-4 text-muted" aria-hidden />
-                  <span className="flex-1">{c.label}</span>
-                  <span className="text-xs text-muted">{c.group}</span>
+                  className={cn('flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2', i === idx && 'bg-brand-soft')}>
+                  <span className={cn('grid size-7 place-items-center rounded-md', i === idx ? 'bg-surface text-brand-ink' : 'bg-surface-sunken text-ink-muted')}><c.icon className="size-3.5" aria-hidden /></span>
+                  <span className="flex-1 text-small font-medium">{c.label}</span>
+                  <span className="eyebrow">{c.group}</span>
                 </li>
               ))}
             </ul>
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   )
 }

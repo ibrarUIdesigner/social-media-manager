@@ -23,11 +23,11 @@ export function MediaThumb({ id, mime, alt, className, controls }: {
     return controls
       ? <video src={src} controls preload="metadata" className={cn('bg-black object-contain', className)} aria-label={alt || 'Video'} />
       : (
-        <div className={cn('relative grid place-items-center bg-surface-2', className)}>
+        <div className={cn('relative grid place-items-center bg-surface-sunken', className)}>
           <video src={src} preload="metadata" muted className="absolute inset-0 size-full object-cover" aria-hidden />
           <span className="relative grid size-9 place-items-center rounded-full bg-black/55 text-white"><Film className="size-4" aria-hidden /></span>
         </div>
       )
   }
-  return <img src={src} alt={alt} loading="lazy" className={cn('bg-surface-2 object-cover', className)} />
+  return <img src={src} alt={alt} loading="lazy" className={cn('bg-surface-sunken object-cover', className)} />
 }

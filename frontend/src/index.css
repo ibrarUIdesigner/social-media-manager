@@ -129,3 +129,6 @@ h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* The theme's unlayered :focus-visible outline beats Tailwind utilities; honour explicit outline-none (those controls draw their own focus ring). */
+[class*="outline-none"]:focus-visible { outline: none; }

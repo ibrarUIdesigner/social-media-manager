@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, ChevronsUpDown, Plus } from 'lucide-react'
+import { Building2, Check, ChevronsUpDown, Plus } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useWorkspace } from '../../lib/session'
 import { ApiError } from '../../lib/api'
 import { Button } from '../ui/Button'
 import { Input } from '../ui/Field'
-import { Modal } from '../ui/Modal'
+import { Modal, ModalActions } from '../ui/Modal'
 import { useToast } from '../ui/Toast'
 
 export function WorkspaceSwitcher() {
@@ -69,14 +69,15 @@ export function WorkspaceSwitcher() {
           </motion.div>
         )}
       </AnimatePresence>
-      <Modal open={creating} onClose={() => setCreating(false)} title="New agency workspace">
+      <Modal open={creating} onClose={() => setCreating(false)} title="New agency workspace" icon={Building2}
+        description="A separate brand with its own profile, facts, accounts and settings.">
         <form onSubmit={create} className="space-y-4">
           <Input label="Agency name" required value={name} onChange={(e) => setName(e.target.value)}
-            hint="Gets its own brand profile, facts and settings. You can configure it later." />
-          <div className="flex justify-end gap-2">
+            placeholder="e.g. Northwind Studio" hint="You can configure everything else later." />
+          <ModalActions>
             <Button type="button" variant="secondary" onClick={() => setCreating(false)}>Cancel</Button>
             <Button type="submit" loading={busy} disabled={!name.trim()}>Create workspace</Button>
-          </div>
+          </ModalActions>
         </form>
       </Modal>
     </div>

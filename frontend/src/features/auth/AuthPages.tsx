@@ -1,28 +1,56 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { Compass } from 'lucide-react'
+import { BadgeCheck, Compass, PenLine, ShieldCheck } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Field'
 import { ApiError, post, type User } from '../../lib/api'
 
+const PRINCIPLES = [
+  { icon: BadgeCheck, title: 'Only verified claims', body: 'Drafts state what is in your fact ledger, nothing invented.' },
+  { icon: ShieldCheck, title: 'You approve what matters', body: 'Important content waits for your explicit go-ahead.' },
+  { icon: PenLine, title: 'Native to every platform', body: 'One idea, rewritten for LinkedIn, X, Facebook and Instagram.' },
+]
+
 function AuthLayout({ title, subtitle, children, footer }: {
   title: string; subtitle: string; children: ReactNode; footer: ReactNode
 }) {
   return (
-    <main className="grid min-h-full place-items-center p-4">
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }}
-        className="w-full max-w-sm">
-        <div className="mb-6 flex items-center gap-2">
-          <span className="grid size-8 place-items-center rounded-lg bg-accent text-accent-fg"><Compass className="size-4" /></span>
-          <span className="text-lg font-semibold">BrandPilot</span>
+    <main className="app-backdrop grid min-h-full lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+      <aside className="relative hidden overflow-hidden p-12 text-[var(--on-brand)] lg:flex lg:flex-col lg:justify-between"
+        style={{ background: 'linear-gradient(145deg, var(--brand) 0%, color-mix(in srgb, var(--brand) 60%, #000) 100%)' }}>
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-96 rounded-full opacity-30 blur-3xl" style={{ background: 'var(--gold)' }} />
+        <div className="relative flex items-center gap-2.5">
+          <span className="grid size-9 place-items-center rounded-lg bg-white/20"><Compass className="size-5" /></span>
+          <span className="font-display text-2xl">BrandPilot</span>
         </div>
-        <h1 className="text-2xl">{title}</h1>
-        <p className="mb-6 mt-1 text-muted">{subtitle}</p>
-        {children}
-        <p className="mt-6 text-center text-sm text-muted">{footer}</p>
-      </motion.div>
+        <div className="relative max-w-md">
+          <h2 className="font-display text-display-lg !text-[38px] !leading-[44px]">Marketing that sounds like you, and only says what is true.</h2>
+          <ul className="mt-10 space-y-5">
+            {PRINCIPLES.map((p) => (
+              <li key={p.title} className="flex gap-3.5">
+                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/15"><p.icon className="size-4.5" aria-hidden /></span>
+                <div><p className="font-semibold">{p.title}</p><p className="text-small opacity-80">{p.body}</p></div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="relative text-caption opacity-70">Personal brand and agency workspaces, kept separate.</p>
+      </aside>
+
+      <div className="grid place-items-center p-6">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: 'easeOut' }} className="w-full max-w-sm">
+          <div className="mb-8 flex items-center gap-2 lg:hidden">
+            <span className="hairline-top grid size-8 place-items-center rounded-lg bg-brand text-brand-on"><Compass className="size-4" /></span>
+            <span className="font-display text-xl">BrandPilot</span>
+          </div>
+          <h1 className="text-display-md">{title}</h1>
+          <p className="mb-7 mt-1.5 text-ink-muted">{subtitle}</p>
+          {children}
+          <p className="mt-7 text-center text-small text-ink-muted">{footer}</p>
+        </motion.div>
+      </div>
     </main>
   )
 }
@@ -39,7 +67,7 @@ function useSubmit(fn: () => Promise<void>) {
   return { error, loading, submit }
 }
 
-const link = 'font-medium text-accent hover:underline'
+const link = 'font-medium text-brand-ink hover:underline'
 
 export function LoginPage() {
   const [email, setEmail] = useState('')
@@ -112,7 +140,7 @@ export function ForgotPage() {
     <AuthLayout title="Reset your password" subtitle="We'll send a reset link if the account exists."
       footer={<Link className={link} to="/login">Back to log in</Link>}>
       {sent ? (
-        <p role="status" className="rounded-card border border-border bg-surface-2 p-4">
+        <p role="status" className="rounded-card border border-line bg-surface-sunken p-4">
           If that email exists, a reset link has been sent. Email delivery is not configured yet, so in
           development the link is printed in the backend console.
         </p>
@@ -138,7 +166,7 @@ export function ResetPage() {
     <AuthLayout title="Choose a new password" subtitle="You'll be logged out everywhere else."
       footer={<Link className={link} to="/login">Back to log in</Link>}>
       {done ? (
-        <p role="status" className="rounded-card border border-border bg-surface-2 p-4">
+        <p role="status" className="rounded-card border border-line bg-surface-sunken p-4">
           Password updated. <Link className={link} to="/login">Log in</Link> with your new password.
         </p>
       ) : (
