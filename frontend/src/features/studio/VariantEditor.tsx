@@ -217,7 +217,7 @@ export function VariantEditor({ v, rule, profile, onNext }: { v: Variant; rule: 
 
         <div className="min-w-0 space-y-5 xl:sticky xl:top-4">
           <PostPreview platform={v.platform} name={profile.display_name || 'Your name'} headline={profile.headline}
-            body={body} hashtags={tags} cta={cta} mediaSuggestion={media} />
+            body={body} hashtags={tags} cta={cta} mediaSuggestion={media} media={v.media} />
 
           <Checklist checks={checksFor(v, rule, body, tags, cta)} />
 
