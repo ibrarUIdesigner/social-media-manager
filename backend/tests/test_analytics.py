@@ -68,7 +68,7 @@ def handler(req: httpx.Request) -> httpx.Response:
         if parts[-1] == "insights":
             node, metric = parts[-2], q.get("metric")
             if node.startswith("fbpost"):
-                table = {"post_impressions": 2000, "post_impressions_unique": 1500}
+                table = {"post_media_view": 2000, "post_total_media_view_unique": 1500}
                 if metric in table:
                     return httpx.Response(
                         200, json={"data": [{"values": [{"value": table[metric]}]}]}
@@ -79,6 +79,12 @@ def handler(req: httpx.Request) -> httpx.Response:
                 return httpx.Response(200, json={"data": [{"values": [{"value": table[metric]}]}]})
             return httpx.Response(403, json={"error": {"message": "no permission"}})
         node = parts[-1]
+        if node.startswith("fbpost") and NET.get("fb_perm"):
+            # Meta answers 400 code 10 for reactions/comments without pages_read_user_content,
+            # but still serves `shares` (verified live).
+            if q.get("fields") == "shares":
+                return httpx.Response(200, json={"id": node})
+            return httpx.Response(400, json={"error": {"code": 10, "message": "(#10) no"}})
         if node.startswith("fbpost"):
             return httpx.Response(
                 200,
@@ -173,7 +179,9 @@ def test_sync_stores_only_returned_metrics_and_records_reasons(client):
     assert "reach" not in x and gaps(posts["x"])["reach"] == "unsupported"
 
     fb = raw(posts["facebook"])
-    assert fb["impressions"] == 2000 and fb["reach"] == 1500 and fb["reactions"] == 40
+    assert fb["views"] == 2000 and fb["reach"] == 1500 and fb["reactions"] == 40
+    # Meta retired impressions; views are a different measurement and are never relabelled
+    assert "impressions" not in fb and gaps(posts["facebook"])["impressions"] == "unsupported"
     assert fb["shares"] == 0  # Facebook omits shares when none: a documented real zero
     assert "link_clicks" not in fb and gaps(posts["facebook"])["link_clicks"] == "unsupported"
 
@@ -285,14 +293,14 @@ def test_kpis_normalised_without_mixing_definitions(client):
     assert k["followers_total"]["value"] == 2500  # X 1200 + Facebook 500 + Instagram 800
     miss = k["followers_total"]["inputs"]["missing"]
     assert [m["platform"] for m in miss] == ["linkedin"] and miss[0]["reason"] == "permission"
-    assert k["impressions_total"]["value"] == 3000  # X + Facebook only
-    assert k["impressions_total"]["coverage"] == {"with": 2, "total": 4}
+    assert k["impressions_total"]["value"] == 1000  # X only: Facebook no longer reports impressions
+    assert k["impressions_total"]["coverage"] == {"with": 1, "total": 4}
     assert (
         k["reach_total"]["value"] == 2200
     )  # Facebook 1500 + Instagram 700, never added to impressions
-    assert k["views_total"]["value"] is None and "reason" in k["views_total"]
+    assert k["views_total"]["value"] == 2000  # Facebook views; Instagram views are a permission gap
     assert k["engagements_total"]["value"] == 50 + 46 + 66
-    assert k["engagement_rate_impressions"]["value"] == pytest.approx((5.0 + 2.3) / 2)
+    assert k["engagement_rate_impressions"]["value"] == pytest.approx(5.0)  # only X has impressions
     assert k["engagement_rate_reach"]["value"] == pytest.approx(
         (46 / 1500 * 100 + 66 / 700 * 100) / 2
     )
@@ -338,7 +346,7 @@ def test_series_and_comparison_keep_platforms_and_metrics_separate(client):
     r = client.get("/api/analytics/overview", headers=hh).json()
     assert {s["platform"] for s in r["followers_series"]} == {"x", "facebook", "instagram"}
     day = r["posts_series"][0]
-    assert day["impressions"] == 3000 and day["reach"] == 2200 and day["posts"] == 4
+    assert day["impressions"] == 1000 and day["reach"] == 2200 and day["posts"] == 4
     plat = {p["platform"]: p for p in r["platforms"]}
     assert plat["x"]["impressions"]["value"] == 1000 and plat["x"]["reach"]["value"] is None
     assert (
@@ -370,8 +378,8 @@ def test_ranking_orders_by_metric_and_puts_missing_last(client):
     sync(wid, force=True)
     r = client.get("/api/analytics/posts?sort=impressions", headers=hh).json()
     order = [(x["platform"], x["rank"]) for x in r["rows"]]
-    assert order[:2] == [("facebook", 1), ("x", 2)]  # 2000 then 1000
-    assert all(rank is None for _, rank in order[2:])  # instagram and linkedin have no impressions
+    assert order[0] == ("x", 1)  # only X reports impressions
+    assert all(rank is None for _, rank in order[1:])  # facebook, instagram, linkedin have none
     li = next(x for x in r["rows"] if x["platform"] == "linkedin")
     assert (
         li["metrics"] == {}
@@ -498,3 +506,15 @@ def test_definitions_endpoint_exposes_formulas(client):
     d = client.get("/api/analytics/definitions", headers=hh).json()
     assert d["formula_version"] == "v1" and "impressions" in d["platforms"]["x"]
     assert "Mean over posts" in d["kpis"]["engagement_rate_impressions"]["formula"]
+
+
+def test_facebook_reactions_and_comments_report_permission_when_meta_says_error_10(client):
+    hh, wid, ids, posts = full_world(client)
+    NET["fb_perm"] = True
+    s = sync(wid, force=True)
+    assert s["errors"] == []  # a permission gap is data, not a failed sync
+    fb = raw(posts["facebook"])
+    assert "reactions" not in fb and "comments" not in fb  # never stored as zero
+    assert gaps(posts["facebook"])["reactions"] == "permission"
+    assert gaps(posts["facebook"])["comments"] == "permission"
+    assert fb["shares"] == 0 and fb["views"] == 2000 and fb["reach"] == 1500

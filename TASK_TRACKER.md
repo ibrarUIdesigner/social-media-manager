@@ -186,6 +186,9 @@ Update this file at the end of every work session. Newest delivery report goes a
 **UNTESTED LIVE:** auto-published posts reaching a real platform, real SMTP delivery, and the strategist with a real model (all three are simulated in tests).
 **Known limitations:** auto-queue is per draft by design (no "publish anything routine" mode); the daily cap counts manual posts too; notifications are in-app only; the weekly report sends at 08:00 workspace time on the chosen weekday and only while the app is running; the plan's best-time hint needs 15 measured posts.
 
+### Live Facebook check (first real-platform verification)
+Run read-only against the connected Page. Verified: account check, follower count (real value returned). **Found and fixed:** (1) reading comments and reactions needs `pages_read_user_content`; without it Meta answers HTTP 400 code 10, which the inbox used to treat as "no comments" - it now reports a permission problem and names the permission; (2) `post_impressions` and `post_impressions_unique` are rejected by Meta - Facebook now reports views (`post_media_view`) and unique viewers as reach, and impressions as Unavailable (unsupported); (3) Meta signals an expired token as HTTP 400 code 190 - now treated as expired. Still unverified live: reading real comments (the Page has none yet and the permission is not granted), replying, publishing from the app's scheduler, insight values (the new post had no data yet).
+
 ## Phase 3 (old plan) — Publishing (LinkedIn, X)
 - [ ] Decide X API tier (paid vs fallback)
 - [ ] Apply for LinkedIn product access

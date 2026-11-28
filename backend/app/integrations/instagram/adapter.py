@@ -178,7 +178,8 @@ class InstagramAdapter:
                         "access_token": token.access_token,
                     },
                 )
-                if r.status_code == 403:
+                meta.raise_if_expired(r)
+                if meta.is_permission_denied(r):
                     out.unavailable = "permission"
                     out.detail = "Instagram refused comments (needs instagram_manage_comments)"
                     out.items = []

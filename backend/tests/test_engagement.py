@@ -35,6 +35,12 @@ def handler(req: httpx.Request) -> httpx.Response:
     host, path = req.url.host, req.url.path
     NET.setdefault("calls", []).append((req.method, str(req.url), req.content.decode() or ""))
     mode = NET.get("mode", "ok")
+    if mode == "code10":  # what Meta really returns when a permission is missing (verified live)
+        return httpx.Response(
+            400, json={"error": {"type": "OAuthException", "code": 10, "message": "(#10) no"}}
+        )
+    if mode == "code190":
+        return httpx.Response(400, json={"error": {"type": "OAuthException", "code": 190}})
     if mode in ("401", "403", "429", "500", "400"):
         return httpx.Response(
             int(mode), headers={"retry-after": "600"} if mode == "429" else {}, json={}
@@ -103,7 +109,7 @@ def give_scopes(acct_id, scopes):
         db.commit()
 
 
-def fb_account(wid, scopes=("pages_read_engagement", "pages_manage_engagement")):
+def fb_account(wid, scopes=("pages_read_user_content", "pages_manage_engagement")):
     a = mk_account(wid, "facebook")
     give_scopes(a, list(scopes))
     return a
@@ -552,7 +558,7 @@ def test_a_claimed_reply_cannot_be_sent_concurrently(client):
 
 def test_missing_reply_permission_blocks_before_any_call(client):
     hh, wid = world(client)
-    acct = fb_account(wid, scopes=("pages_read_engagement",))
+    acct = fb_account(wid, scopes=("pages_read_user_content",))
     i, rid = approved(client, hh, wid, acct)
     r = client.post(f"/api/replies/{rid}/send", headers=hh, json={})
     assert r.status_code == 409 and "pages_manage_engagement" in r.json()["detail"]
@@ -904,3 +910,37 @@ def test_post_ranking_shows_leads_only_once_tracking_and_never_zero_before(clien
     client.post("/api/leads", headers=hh, json={"name": "Elsewhere"})
     rows = client.get("/api/analytics/posts", headers=hh).json()["rows"]
     assert rows[0]["leads"] == 1
+
+
+def test_meta_error_10_is_reported_as_missing_permission_not_an_empty_inbox(client):
+    """Found live: Facebook answers HTTP 400 code 10 without pages_read_user_content, which
+    used to be skipped silently so the inbox looked healthy while reading nothing."""
+    hh, wid = world(client)
+    acct = fb_account(wid)
+    published(wid, "facebook", acct, "fbpost-1", 5)
+    NET["mode"] = "code10"
+    r = sync(wid)
+    assert r["new_items"] == 0 and r["unavailable"][0]["reason"] == "permission"
+    assert "pages_read_user_content" in r["unavailable"][0]["detail"]
+    s = client.get("/api/inbox/summary", headers=hh).json()
+    assert s["accounts"][0]["unavailable_reason"] == "permission"
+
+
+def test_meta_error_190_expires_the_account(client):
+    hh, wid = world(client)
+    acct = fb_account(wid)
+    published(wid, "facebook", acct, "fbpost-1", 5)
+    NET["mode"] = "code190"
+    assert sync(wid)["errors"]
+    with SessionLocal() as db:
+        assert db.get(SocialAccount, acct).status == "expired"
+
+
+def test_connection_without_comment_permission_says_which_one_is_missing(client):
+    hh, wid = world(client)
+    acct = fb_account(wid, scopes=("pages_read_engagement", "pages_manage_posts"))
+    published(wid, "facebook", acct, "fbpost-1", 5)
+    r = sync(wid)
+    assert r["unavailable"][0]["reason"] == "needs_scope"
+    assert "pages_read_user_content" in r["unavailable"][0]["detail"]
+    assert not NET.get("calls")

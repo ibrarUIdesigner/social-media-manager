@@ -132,14 +132,37 @@ def verify_node(node_id: str, token: TokenSet) -> None:
         )
 
 
+def graph_error_code(resp) -> int | None:
+    """Meta reports many failures as HTTP 400 with an error code in the body."""
+    try:
+        code = resp.json().get("error", {}).get("code")
+    except ValueError:
+        return None
+    return int(code) if isinstance(code, int) else None
+
+
+def is_permission_denied(resp) -> bool:
+    """403, or Meta's 400 with code 10 / 200 (missing permission or feature access)."""
+    return resp.status_code == 403 or (
+        resp.status_code == 400 and graph_error_code(resp) in (10, 200)
+    )
+
+
+def raise_if_expired(resp) -> None:
+    """Meta signals an expired or revoked token as 401, or as 400 with code 190."""
+    if resp.status_code == 401 or (resp.status_code == 400 and graph_error_code(resp) == 190):
+        raise AdapterError("The Meta token is no longer valid", permanent=True, status_code=401)
+
+
 def _insight(c, node_id: str, metric: str, token: str) -> tuple[float | None, str | None]:
     """One insight metric. Returns (value, None) or (None, reason). Requested one at a time
     so a single deprecated or restricted metric cannot hide the others."""
     r = c.get(graph(f"{node_id}/insights"), params={"metric": metric, "access_token": token})
+    raise_if_expired(r)
+    if is_permission_denied(r):
+        return None, "permission"
     if r.status_code in (400, 404):
         return None, "unsupported"  # metric retired or not offered for this post type
-    if r.status_code in (401, 403):
-        return None, "permission"
     data = check(r, "Meta insights").get("data") or []
     try:
         return float(data[0]["values"][0]["value"]), None

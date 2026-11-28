@@ -16,8 +16,10 @@ from app.integrations.base import (
 )
 
 BASE_SCOPES = ["pages_show_list", "pages_read_engagement", "pages_manage_posts"]
-# Needed only to answer comments. Requested when META_REQUEST_ENGAGEMENT_SCOPES=true.
-ENGAGEMENT_SCOPES = ["pages_manage_engagement"]
+# Reading comments and reactions needs pages_read_user_content (verified live: Meta answers
+# error 10 without it); replying needs pages_manage_engagement. Requested when
+# META_REQUEST_ENGAGEMENT_SCOPES=true.
+ENGAGEMENT_SCOPES = ["pages_read_user_content", "pages_manage_engagement"]
 
 
 def scopes() -> list[str]:
@@ -26,9 +28,12 @@ def scopes() -> list[str]:
 
 
 SCOPES = BASE_SCOPES
+# Verified live: Meta rejects post_impressions / post_impressions_unique as invalid metrics.
+# The current names are views (post_media_view) and unique viewers (post_total_media_view_unique).
+# Views are not impressions, so impressions are reported as unsupported, never converted.
 FB_INSIGHTS = {
-    "post_impressions": "impressions",
-    "post_impressions_unique": "reach",
+    "post_media_view": "views",
+    "post_total_media_view_unique": "reach",
     "post_clicks": "link_clicks",
 }
 
@@ -38,7 +43,7 @@ class FacebookAdapter:
     label = "Facebook Page"
     uses_pkce = False
     env_vars = ("META_APP_ID", "META_APP_SECRET")
-    read_scopes = ("pages_read_engagement",)
+    read_scopes = ("pages_read_user_content",)
     reply_scopes = ("pages_manage_engagement",)
 
     def is_configured(self) -> bool:
@@ -127,7 +132,7 @@ class FacebookAdapter:
     def fetch_post_metrics(
         self, account: AccountInfo, token: TokenSet, post_id: str
     ) -> MetricsResult:
-        out = MetricsResult()
+        out = MetricsResult(unavailable={"impressions": "unsupported"})
         tok = token.access_token
         with http() as c:
             r = c.get(
@@ -138,9 +143,17 @@ class FacebookAdapter:
                     "access_token": tok,
                 },
             )
-            if r.status_code in (401, 403):
-                reason = "permission"
-                out.unavailable.update({m: reason for m in ("reactions", "comments", "shares")})
+            meta.raise_if_expired(r)
+            if meta.is_permission_denied(r):
+                # Reactions and comments need pages_read_user_content. `shares` does not.
+                out.unavailable.update({m: "permission" for m in ("reactions", "comments")})
+                r2 = c.get(meta.graph(post_id), params={"fields": "shares", "access_token": tok})
+                meta.raise_if_expired(r2)
+                if meta.is_permission_denied(r2):
+                    out.unavailable["shares"] = "permission"
+                else:
+                    d = check(r2, "Facebook post shares")
+                    out.available["shares"] = float((d.get("shares") or {}).get("count", 0))
             else:
                 d = check(r, "Facebook post engagement")
                 for key, name in (("reactions", "reactions"), ("comments", "comments")):
@@ -177,9 +190,13 @@ class FacebookAdapter:
                         "access_token": token.access_token,
                     },
                 )
-                if r.status_code == 403:
+                meta.raise_if_expired(r)
+                if meta.is_permission_denied(r):
                     out.unavailable = "permission"
-                    out.detail = "Facebook refused to share comments for this Page."
+                    out.detail = (
+                        "Facebook will not share comments yet. The connection needs the "
+                        "pages_read_user_content permission (or Page Public Content Access)."
+                    )
                     out.items = []
                     return out
                 if r.status_code in (400, 404):

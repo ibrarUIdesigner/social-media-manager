@@ -78,10 +78,11 @@ DEFINITIONS: dict[str, dict[str, str]] = {
         "opening post is measured. Availability depends on your X API tier.",
     },
     "facebook": {
-        "impressions": "Times the post was shown on a screen. Repeat views are counted.",
-        "reach": "Unique accounts that saw the post. Not the same as impressions.",
+        "impressions": "Retired by Meta for Page posts, so it is Unavailable. Views are a different measurement and are not used in its place.",
+        "views": "Times the post was played or displayed (Meta's replacement for impressions). Not the same as reach.",
+        "reach": "Unique people who viewed the post (Meta's unique viewers). Not the same as impressions.",
         "followers": "People following the Page.",
-        "_note": "Meta retires insight metrics over time; any metric it refuses shows Unavailable.",
+        "_note": "Reactions and comments need the pages_read_user_content permission. Meta retires insight metrics over time; any metric it refuses shows Unavailable.",
     },
     "instagram": {
         "reach": "Unique accounts that saw the media.",
@@ -127,7 +128,7 @@ KPI_DEFS = {
         "Total views",
         "reach",
         "count",
-        "Sum of each post's latest views (Instagram). A different measurement from impressions.",
+        "Sum of each post's latest views (Instagram and Facebook). A different measurement from impressions.",
     ),
     "engagements_total": (
         "Total engagements",
