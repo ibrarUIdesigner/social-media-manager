@@ -6,7 +6,7 @@ import {
   type MediaAsset, type ReviewEntry, type CalendarEntry, type Attempt, type Automation, upload,
   type AnalyticsOverview, type PostMetricsRow, type BestTimes, type SyncSummary,
   type InboxItem, type InboxDetail, type InboxSummary, type InboxSyncResult, type InboxStatus, type InboxIntent, type Reply,
-  type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
+  type IdeasResult, type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
 } from './api'
 import { useWorkspace } from './session'
 
@@ -127,6 +127,7 @@ export function useStudioMutations() {
   }
   return {
     generate: useMutation({ mutationFn: (b: GenerateRequest) => post<ContentItem>('/studio/generate', b), onSettled: refresh }),
+    ideas: useMutation({ mutationFn: (b: { platforms: Platform[]; focus: string }) => post<IdeasResult>('/studio/ideas', { count: 5, ...b }), onSettled: () => void qc.invalidateQueries({ queryKey: ['usage', active.id] }) }),
     save: useMutation({
       mutationFn: (v: { id: string; body: string; hashtags: string[]; cta: string; media_suggestion: string }) =>
         patch<Variant>(`/variants/${v.id}`, { body: v.body, hashtags: v.hashtags, cta: v.cta, media_suggestion: v.media_suggestion }),

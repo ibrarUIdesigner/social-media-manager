@@ -10,6 +10,7 @@ ignore = ["B008"]  # Depends() in defaults is the FastAPI idiom
 "alembic/*" = ["E501", "E402", "I"]
 "tests/*" = ["E402", "E501"]
 "app/services/analytics.py" = ["E501"]  # long user-facing formula and reason strings
+"app/ai/ideas.py" = ["E501"]  # long prompt text
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

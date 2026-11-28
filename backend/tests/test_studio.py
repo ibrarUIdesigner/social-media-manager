@@ -365,3 +365,44 @@ def test_api_timestamps_carry_a_utc_marker(client, ai):
         assert stamp.endswith("Z") or stamp.endswith("+00:00"), stamp
     listed = client.get("/api/content", headers=hh).json()[0]["created_at"]
     assert listed.endswith("Z") or listed.endswith("+00:00")
+
+
+def test_post_ideas_use_brand_context_and_save_nothing(client, ai):
+    h = setup(client)
+    ai.reply = json.dumps(
+        {
+            "ideas": [
+                {
+                    "title": "Why React",
+                    "brief": "Explain React basics.",
+                    "pillar": "Dev",
+                    "why": "pillar",
+                },
+                {"title": "", "brief": "no title is dropped"},
+            ]
+        }
+    )
+    r = client.post("/api/studio/ideas", headers=h, json={"count": 3, "platforms": ["facebook"]})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert [i["title"] for i in out["ideas"]] == ["Why React"]
+    assert out["based_on"]["recent_posts"] == 0
+    system, prompt = ai.calls[0]
+    assert "Suggest topics and angles only" in system and "facebook" in prompt
+    assert client.get("/api/content", headers=h).json() == []  # ideas are not saved
+    assert any(
+        u["feature"] == "post_ideas"
+        for u in client.get("/api/ai/usage", headers=h).json()["by_feature"]
+    )
+
+
+def test_post_ideas_errors(client, ai):
+    h = setup(client)
+    assert (
+        client.post("/api/studio/ideas", headers=h, json={"platforms": ["tiktok"]}).status_code
+        == 422
+    )
+    ai.reply = "nope"
+    assert client.post("/api/studio/ideas", headers=h, json={}).status_code == 502
+    ai.reply = AIUnavailable("No AI provider configured.")
+    assert client.post("/api/studio/ideas", headers=h, json={}).status_code == 503

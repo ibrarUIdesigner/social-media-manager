@@ -15,7 +15,7 @@ export function Card({
       onMouseMove={interactive ? onMove : undefined}
       className={cn(
         'rounded-card border border-line bg-surface shadow-xs',
-        interactive && 'spotlight transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-line-strong/60 hover:shadow-md',
+        interactive && 'transition-[box-shadow,border-color] duration-150 hover:border-line-strong hover:shadow-sm',
         className,
       )}
       {...rest}

@@ -118,7 +118,7 @@ h2, h3 { font-weight: 600; letter-spacing: -0.005em; }
   background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%),
     color-mix(in srgb, var(--brand) 11%, transparent), transparent 70%);
 }
-.spotlight:hover::before { opacity: 1; }
+.spotlight:hover::before { opacity: 0; } /* pointer glow retired: hover is border + light shadow only */
 
 @keyframes sweep { 0% { left: -40% } 100% { left: 100% } }
 @keyframes shimmer { from { background-position: 200% 0 } to { background-position: -200% 0 } }

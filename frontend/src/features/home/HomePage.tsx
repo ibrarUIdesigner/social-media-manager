@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowRight, Check, Circle, Info, PenLine, Target } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, Check, Circle, Info, PenLine, Target } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../../components/ui/Card'
@@ -154,7 +154,8 @@ export function HomePage() {
                 const why = b.reason ?? NO_LEADS
                 return (
                   <Tooltip key={b.name} text={shown === null ? why : (b.coverage ?? b.formula)}>
-                    <Link to="/leads" className="block w-full rounded-lg border border-white/15 bg-white/10 p-3.5 backdrop-blur-sm transition-colors hover:bg-white/15">
+                    <Link to="/leads" className="group relative block w-full rounded-lg border border-white/15 bg-white/10 p-3.5 backdrop-blur-sm transition-[background-color,border-color] duration-150 hover:border-white/35 hover:bg-white/[0.14] focus-visible:border-white/60">
+                      <ArrowUpRight className="absolute right-3 top-3 size-3.5 -translate-x-1 translate-y-1 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:translate-y-0 group-hover:opacity-80" aria-hidden />
                       <p className="text-label uppercase opacity-75">{b.label}</p>
                       {shown !== null ? <p className="tabular mt-2 font-display text-metric-sm">{shown}</p>
                         : <p className="mt-2 inline-flex items-center gap-1.5 text-body-lg opacity-90">Unavailable <Info className="size-3.5" aria-label={why} /></p>}

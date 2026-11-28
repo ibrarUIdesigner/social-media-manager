@@ -61,7 +61,7 @@ export function CalendarPage() {
 
   const chip = (e: CalendarEntry) => (
     <button key={e.variant_id} onClick={() => setOpen(e)} {...dragProps(e)} title={`${e.title} · ${PLATFORM_LABEL[e.platform]} · ${e.status.replace('_', ' ')}`}
-      className={cn('flex w-full items-center gap-1.5 truncate rounded-md border border-l-[3px] border-line bg-surface px-1.5 py-1 text-left text-[11px] shadow-xs transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-sm', e.status === 'scheduled' && e.account_id && 'cursor-grab')}
+      className={cn('flex w-full items-center gap-1.5 truncate rounded-md border border-l-[3px] border-line bg-surface px-1.5 py-1 text-left text-[11px] shadow-xs transition-[box-shadow,border-color] hover:border-line-strong hover:shadow-sm', e.status === 'scheduled' && e.account_id && 'cursor-grab')}
       style={{ borderLeftColor: EDGE[e.status] }}>
       <span className="size-1.5 shrink-0 rounded-full" style={{ background: PLATFORM_DOT[e.platform] }} aria-hidden />
       {e.when && <span className="shrink-0 text-muted">{time(e.when)}</span>}

@@ -272,3 +272,9 @@ export interface Attribution {
   posts: { variant_id: string; title: string; platform: Platform; pillar: string; leads: number; won: number }[]
   pillars: { pillar: string; leads: number; won: number }[]
 }
+
+export interface PostIdea { title: string; brief: string; pillar: string; why: string }
+export interface IdeasResult {
+  ideas: PostIdea[]
+  based_on: { verified_facts: number; recent_posts: number; measured_top_posts: number; audience_questions: number }
+}

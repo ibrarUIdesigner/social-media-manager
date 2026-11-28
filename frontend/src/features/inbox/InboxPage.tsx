@@ -155,7 +155,7 @@ function Row({ item, active, onClick }: { item: InboxItem; active: boolean; onCl
   return (
     <li>
       <button type="button" onClick={onClick} aria-current={active}
-        className={cn('relative w-full overflow-hidden rounded-card border bg-surface p-3.5 pl-4 text-left shadow-xs transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:shadow-md',
+        className={cn('relative w-full overflow-hidden rounded-card border bg-surface p-3.5 pl-4 text-left shadow-xs transition-[border-color,box-shadow] duration-150 hover:shadow-sm',
           active ? 'border-brand/50 ring-2 ring-brand/15' : 'border-line hover:border-line-strong/60')}>
         <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: PLATFORM_DOT[item.platform] }} />
         <div className="flex items-center gap-2">

@@ -1,9 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai import get_ai_provider
 from app.ai.base import AIUnavailable
+from app.ai.generation import GenerationError
+from app.ai.ideas import PROMPT_VERSION as IDEAS_VERSION
+from app.ai.ideas import build_prompts as idea_prompts
+from app.ai.ideas import parse as parse_ideas
 from app.ai.platforms import RULES
 from app.api.deps import csrf_protect, current_user, current_workspace
 from app.api.serializers import item_out, variant_out
@@ -20,6 +25,7 @@ from app.schemas.studio import (
     VariantPatch,
 )
 from app.services import studio
+from app.services.studio import record_usage
 from app.services.workspaces import audit
 
 router = APIRouter(prefix="/api", dependencies=[Depends(csrf_protect)], tags=["studio"])
@@ -28,6 +34,37 @@ router = APIRouter(prefix="/api", dependencies=[Depends(csrf_protect)], tags=["s
 @router.get("/studio/platform-rules")
 def platform_rules(_: User = Depends(current_user)) -> dict:
     return RULES
+
+
+class IdeasIn(BaseModel):
+    count: int = Field(default=5, ge=3, le=8)
+    platforms: list[str] = Field(default_factory=list)
+    focus: str = Field(default="", max_length=300)
+
+
+@router.post("/studio/ideas")
+def ideas(
+    body: IdeasIn,
+    ws: Workspace = Depends(current_workspace),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Topic suggestions only. Nothing is saved; the user turns one into drafts."""
+    if any(p not in RULES for p in body.platforms):
+        raise HTTPException(422, "Unknown platform")
+    system, prompt, basis = idea_prompts(db, ws, body.count, body.platforms, body.focus)
+    provider = get_ai_provider()
+    try:
+        res = provider.generate(system, prompt, max_tokens=1500)
+    except AIUnavailable as exc:
+        record_usage(db, user, ws, "post_ideas", provider, None, IDEAS_VERSION)
+        raise HTTPException(503, str(exc)) from exc
+    record_usage(db, user, ws, "post_ideas", provider, res, IDEAS_VERSION)
+    try:
+        found = parse_ideas(res.text, body.count)
+    except GenerationError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return {"ideas": [i.__dict__ for i in found], "based_on": basis}
 
 
 @router.post("/studio/generate", response_model=ContentItemOut, status_code=201)

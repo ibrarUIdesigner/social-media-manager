@@ -136,7 +136,7 @@ function LeadCard({ lead, onOpen }: { lead: Lead; onOpen: () => void }) {
   const next = NEXT_STAGE[lead.stage]
   return (
     <motion.li layout initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }}>
-      <div className={cn('rounded-input border bg-surface p-3 shadow-xs transition-shadow hover:shadow-md', lead.follow_up_due ? 'border-warning/60' : 'border-line')}>
+      <div className={cn('rounded-input border bg-surface p-3 shadow-xs transition-shadow hover:shadow-sm', lead.follow_up_due ? 'border-warning/60' : 'border-line')}>
         <button type="button" onClick={onOpen} className="block w-full text-left">
           <p className="truncate font-medium">{lead.name}</p>
           <p className="mt-0.5 flex items-center gap-1.5 truncate text-caption text-ink-muted">

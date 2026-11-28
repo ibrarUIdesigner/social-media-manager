@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertCircle, ChevronDown, PenLine, Sparkles } from 'lucide-react'
+import { AlertCircle, ChevronDown, Lightbulb, PenLine, Sparkles } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
@@ -8,7 +8,7 @@ import { EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { ProgressBar } from '../../components/ui/States'
 import { ApiError, type GenerateRequest, type Platform } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import { useContentItem, usePlatformRules, useProfile, useFacts, useStudioMutations } from '../../lib/queries'
+import { useAccounts, useContentItem, usePlatformRules, useProfile, useFacts, useStudioMutations } from '../../lib/queries'
 import { ImportanceBadge, ALL_PLATFORMS, PLATFORM_DOT, PLATFORM_LABEL } from './badges'
 import { VariantEditor } from './VariantEditor'
 
@@ -22,13 +22,14 @@ export function StudioPage() {
   const facts = useFacts()
   const rules = usePlatformRules()
   const item = useContentItem(itemId)
-  const { generate } = useStudioMutations()
+  const accounts = useAccounts()
+  const { generate, ideas } = useStudioMutations()
 
   const [mode, setMode] = useState<'generate' | 'repurpose'>('generate')
   const [brief, setBrief] = useState('')
   const [pillar, setPillar] = useState('')
   const [audience, setAudience] = useState('')
-  const [platforms, setPlatforms] = useState<Platform[]>(ALL_PLATFORMS)
+  const [picked, setPicked] = useState<Platform[] | null>(null) // null = every connected platform
   const [instruction, setInstruction] = useState('')
   const [tab, setTab] = useState<Platform | null>(null)
   const [composerOpen, setComposerOpen] = useState(true)
@@ -37,6 +38,9 @@ export function StudioPage() {
   useEffect(() => { if (profile.data && !audience) setAudience(profile.data.audience) }, [profile.data]) // eslint-disable-line react-hooks/exhaustive-deps
   // A draft opened from elsewhere (?item=) starts with the composer folded away.
   useEffect(() => { if (itemId) setComposerOpen(false) }, [itemId])
+  // Drafts are written only for platforms with a connected (or manual-mode) account.
+  const available = ALL_PLATFORMS.filter((p) => (accounts.data ?? []).some((a) => a.platform === p && (a.status === 'connected' || a.status === 'fallback')))
+  const platforms = (picked ?? available).filter((p) => available.includes(p))
   const variants = item.data?.variants ?? []
   const activeTab = variants.find((v) => v.platform === tab) ?? variants[0]
 
@@ -45,7 +49,7 @@ export function StudioPage() {
     const req: GenerateRequest = { mode, brief: brief.trim(), pillar, audience: audience.trim(), platforms, instruction: instruction.trim() }
     generate.mutate(req, { onSuccess: (it) => { setTab(null); setParams({ item: it.id }); setComposerOpen(false) } })
   }
-  const toggle = (p: Platform) => setPlatforms((s) => (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]))
+  const toggle = (p: Platform) => setPicked(platforms.includes(p) ? platforms.filter((x) => x !== p) : [...platforms, p])
   const genErr = generate.error instanceof ApiError ? generate.error : null
 
   if (profile.isError || rules.isError) return <ErrorState message="Could not load the studio" onRetry={() => { void profile.refetch(); void rules.refetch() }} />
@@ -99,8 +103,43 @@ export function StudioPage() {
                       </button>
                     ))}
                   </div>
-                  {itemId && <Button type="button" variant="ghost" onClick={() => setComposerOpen(false)}>Fold away</Button>}
+                  <div className="flex items-center gap-1">
+                    {mode === 'generate' && (
+                      <Button type="button" variant="secondary" icon={<Lightbulb className="size-4" />} loading={ideas.isPending} disabled={available.length === 0}
+                        onClick={() => ideas.mutate({ platforms, focus: brief.trim().slice(0, 300) })}>
+                        {ideas.data ? 'More ideas' : 'Suggest ideas'}
+                      </Button>
+                    )}
+                    {itemId && <Button type="button" variant="ghost" onClick={() => setComposerOpen(false)}>Fold away</Button>}
+                  </div>
                 </div>
+
+                {ideas.isError && (
+                  <p role="alert" className="border-b border-line bg-danger-soft px-4 py-2 text-small text-danger-ink">
+                    {ideas.error instanceof ApiError ? ideas.error.message : 'Could not get ideas.'}
+                  </p>
+                )}
+                {ideas.data && mode === 'generate' && (
+                  <div className="border-b border-line bg-surface-sunken/40 px-4 py-3" aria-label="Post ideas">
+                    <p className="mb-2 text-caption text-ink-muted">
+                      Based on your brand profile, {ideas.data.based_on.verified_facts} verified fact(s), {ideas.data.based_on.recent_posts} earlier post(s)
+                      {ideas.data.based_on.measured_top_posts > 0 ? `, ${ideas.data.based_on.measured_top_posts} measured top post(s)` : ''}
+                      {ideas.data.based_on.audience_questions > 0 ? ` and ${ideas.data.based_on.audience_questions} audience question(s)` : ''}. Pick one to fill the brief. Nothing is saved yet. Any text you typed in the brief steered these ideas.
+                    </p>
+                    <ul className="grid gap-2 md:grid-cols-2">
+                      {ideas.data.ideas.map((i) => (
+                        <li key={i.title}>
+                          <button type="button" onClick={() => { setBrief(i.brief); setPicked(null); if (i.pillar && profile.data.pillars.includes(i.pillar)) setPillar(i.pillar) }}
+                            className="h-full w-full rounded-input border border-line bg-surface p-3 text-left shadow-xs transition-[border-color,box-shadow] hover:border-brand/50 hover:shadow-md">
+                            <p className="font-medium">{i.title}</p>
+                            <p className="mt-1 line-clamp-3 text-small text-ink-muted">{i.brief}</p>
+                            {i.why && <p className="mt-1.5 text-caption text-brand-ink">{i.why}</p>}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
                 <textarea aria-label={mode === 'generate' ? 'Topic or brief' : 'Source to repurpose'} required minLength={3} maxLength={8000}
                   value={brief} onChange={(e) => setBrief(e.target.value)}
@@ -110,7 +149,12 @@ export function StudioPage() {
                 <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface-sunken/50 px-4 py-3">
                   <fieldset className="flex flex-wrap items-center gap-1.5">
                     <legend className="sr-only">Platforms</legend>
-                    {ALL_PLATFORMS.map((p) => {
+                    {available.length === 0 && (
+                      <span className="text-small text-ink-muted">
+                        {accounts.data ? <>No platform connected. <Link to="/accounts" className="font-medium text-brand-ink hover:underline">Connect an account</Link> to write drafts.</> : 'Loading accounts...'}
+                      </span>
+                    )}
+                    {available.map((p) => {
                       const on = platforms.includes(p)
                       const r = rules.data[p]
                       return (

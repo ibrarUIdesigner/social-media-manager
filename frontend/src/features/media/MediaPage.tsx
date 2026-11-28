@@ -100,7 +100,7 @@ export function MediaPage() {
           <AnimatePresence initial={false}>
             {list.data.map((a) => (
               <motion.li key={a.id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }}>
-                <button onClick={() => setOpen(a)} className="group block w-full overflow-hidden rounded-card border border-line bg-surface text-left shadow-xs transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-md">
+                <button onClick={() => setOpen(a)} className="group block w-full overflow-hidden rounded-card border border-line bg-surface text-left shadow-xs transition-[box-shadow,border-color] duration-150 hover:border-line-strong hover:shadow-sm">
                   <MediaThumb id={a.id} mime={a.mime_type} alt={a.alt_text || a.original_name} className="aspect-square w-full" />
                   <div className="p-2">
                     <p className="truncate text-sm font-medium">{a.original_name}</p>
