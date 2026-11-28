@@ -57,13 +57,13 @@ export function PostPreview({ platform, name, headline, body, hashtags, cta, med
             <Avatar name={name} />
             <div className="min-w-0"><p className="truncate font-semibold">{name}</p><p className="line-clamp-2 text-xs text-ink-muted">{headline}</p></div>
           </div>
+          <Attached media={media} platform={platform} className="-mx-4 mt-3" />
           <div className="mt-3 whitespace-pre-wrap break-words text-[14px] leading-relaxed">
             {text ?? (expanded || body.length <= 210 ? body : (
               <>{body.slice(0, 210).trimEnd()}… <button className="text-ink-muted hover:text-brand-ink" onClick={() => setExpanded(true)}>see more</button></>
             ))}
           </div>
           {(expanded || body.length <= 210) && <Tags tags={hashtags} className="text-brand-ink" />}
-          <Attached media={media} platform={platform} className="-mx-4 mt-3" />
           <div className="mt-3 flex gap-4 border-t border-line pt-2 text-xs text-ink-muted" aria-hidden>
             <span className="inline-flex items-center gap-1"><ThumbsUp className="size-3.5" />Like</span>
             <span className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" />Comment</span>
@@ -79,9 +79,9 @@ export function PostPreview({ platform, name, headline, body, hashtags, cta, med
               <div className="flex flex-col items-center"><Avatar name={name} />{i < all.length - 1 && <span className="mt-1 w-0.5 flex-1 bg-border" aria-hidden />}</div>
               <div className="min-w-0 flex-1">
                 <p><span className="font-semibold">{name}</span> <span className="text-ink-muted">@{name.toLowerCase().replace(/\s+/g, '')}</span></p>
+                {i === 0 && <Attached media={media} platform={platform} className="mb-2 mt-2 rounded-card border border-line" />}
                 <p className="whitespace-pre-wrap break-words">{part || text}</p>
                 {i === all.length - 1 && <Tags tags={hashtags} className="text-brand-ink" />}
-                {i === 0 && <Attached media={media} platform={platform} className="mt-2 rounded-card border border-line" />}
                 <p className={cn('mt-1 text-xs', part.length > 280 ? 'text-danger' : 'text-ink-muted')}>{part.length}/280{all.length > 1 ? ` · ${i + 1}/${all.length}` : ''}</p>
               </div>
             </div>
@@ -92,9 +92,9 @@ export function PostPreview({ platform, name, headline, body, hashtags, cta, med
       {platform === 'facebook' && (
         <div className="p-4">
           <div className="flex gap-3"><Avatar name={name} /><div><p className="font-semibold">{name}</p><p className="text-xs text-ink-muted">Just now · Public</p></div></div>
+          <Attached media={media} platform={platform} className="-mx-4 mt-3" />
           <p className="mt-3 whitespace-pre-wrap break-words">{text ?? body}</p>
           <Tags tags={hashtags} className="text-brand-ink" />
-          <Attached media={media} platform={platform} className="-mx-4 mt-3" />
           <div className="mt-3 flex justify-around border-t border-line pt-2 text-xs text-ink-muted" aria-hidden>
             <span className="inline-flex items-center gap-1"><ThumbsUp className="size-3.5" />Like</span>
             <span className="inline-flex items-center gap-1"><MessageCircle className="size-3.5" />Comment</span>
