@@ -82,7 +82,7 @@ export const get = <T>(p: string) => api<T>('GET', p)
 export const post = <T>(p: string, b?: unknown) => api<T>('POST', p, b)
 export const put = <T>(p: string, b: unknown) => api<T>('PUT', p, b)
 export const patch = <T>(p: string, b: unknown) => api<T>('PATCH', p, b)
-export const del = (p: string) => api<void>('DELETE', p)
+export const del = <T = void>(p: string) => api<T>('DELETE', p)
 
 export interface User { id: string; email: string; display_name: string }
 export interface Workspace { id: string; type: 'personal' | 'agency'; name: string; slug: string; timezone: string }
@@ -104,6 +104,16 @@ export interface SocialAccount {
 }
 export interface PlatformInfo { platform: Platform; label: string; configured: boolean; env_vars: string[] }
 export interface PlatformsResponse { platforms: PlatformInfo[]; encryption_ready: boolean }
+
+export interface ConfigField {
+  key: string; label: string; kind: 'text' | 'secret' | 'url' | 'bool' | 'version'; help: string; placeholder: string
+  source: 'app' | 'env' | 'unset'; is_set: boolean; value: string | boolean | null
+}
+export interface ConfigGroup {
+  id: string; label: string; platforms: Platform[]; docs_url: string; steps: string[]; fields: ConfigField[]
+  redirect_uris: { platform: Platform; uri: string }[]; configured: boolean | null
+}
+export interface PlatformConfig { encryption_ready: boolean; groups: ConfigGroup[] }
 
 export type Importance = 'routine' | 'important' | 'sensitive'
 export type VariantStatus = 'draft' | 'needs_review' | 'approved' | 'scheduled' | 'publishing' | 'published' | 'failed' | 'cancelled'

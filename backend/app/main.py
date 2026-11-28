@@ -10,6 +10,7 @@ from app.api import (
     automation,
     inbox,
     leads,
+    platform_config,
     publishing,
     studio,
     workspaces,
@@ -19,8 +20,15 @@ from app.core.config import get_settings
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    from app.core.db import SessionLocal
+    from app.services.platform_config import reload_overrides
     from app.workers.scheduler import start_scheduler
 
+    with SessionLocal() as db:  # credentials entered in the UI override .env
+        try:
+            reload_overrides(db)
+        except Exception:  # table missing before migration: keep .env values
+            pass
     sched = start_scheduler()  # None when SCHEDULER_ENABLED=false (tests)
     yield
     if sched:
@@ -41,6 +49,7 @@ app.include_router(auth.router)
 app.include_router(workspaces.router)
 app.include_router(accounts.router)
 app.include_router(accounts.callback_router)
+app.include_router(platform_config.router)
 app.include_router(studio.router)
 app.include_router(publishing.router)
 app.include_router(analytics.router)

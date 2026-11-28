@@ -215,6 +215,12 @@ Run read-only against the connected Page. Verified: account check, follower coun
 - [x] **Drafts**: status tabs with counts, search, progress bar and per-platform rows on each card, platform colour strip
 - Not verified: image prompt and ideas against a real model (checked with a scripted provider in the browser and in tests only)
 
+### Accounts redesign and in-app platform credentials (2026-11-28)
+- [x] **Credentials in the tool**: LinkedIn, X and Meta app IDs/secrets, Meta Graph version and comment-permission toggle, OAuth callback address and public media address can now be entered on the Accounts page instead of `.env`. New table `platform_settings` (migration 0009), `GET/PUT/DELETE /api/platform-config`, `POST /api/platform-config/meta/verify`. Secrets are AES-GCM encrypted, write-only (never returned), never audited; a saved value overrides `.env`, "Forget" restores it
+- [x] **Accounts page**: platform cards in a two-column grid with a three-step tracker (App set up, Account connected, Ready to publish), copy-ready redirect addresses and step-by-step setup guidance per platform, an overall readiness strip, Connection settings card
+- Still in `.env`: `TOKEN_ENCRYPTION_KEY` (it encrypts these secrets, so it cannot live in the database), AI keys, SMTP
+- Not verified live: the "Check with Meta" call (checked with a mocked Meta response only); the settings are applied to the running process, so they take effect immediately but a multi-process deployment would need a restart
+
 ### Delivery report — product audit pass
 **Completed:** items above.
 **Files:** `PRODUCT_AUDIT.md`, `PRODUCT_STRATEGY.md`, `UX_IMPROVEMENT_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `backend/app/services/automation.py`, `backend/tests/test_automation.py`, `frontend/src/features/home/{HomePage,CommandCenter,PerformanceDetails}.tsx`, `frontend/src/features/studio/{DecisionPanel,StudioPage,VariantEditor}.tsx`, `frontend/src/features/approvals/ApprovalsPage.tsx`, `frontend/src/features/automation/{StrategistPage,StrategistTab,AutomationPage}.tsx`, `frontend/src/features/inbox/InboxPage.tsx`, `frontend/src/components/shell/{nav.ts,AppShell.tsx}`, `frontend/src/App.tsx`, `frontend/src/lib/api.ts`, `frontend/vite.config.ts`.

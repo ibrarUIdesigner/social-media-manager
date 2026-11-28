@@ -67,3 +67,7 @@ Alembic, one migration per phase minimum. Each migration is reversible and noted
 **daily_plans**: workspace_id, plan_date (unique per workspace), items (json) — built from the workspace's own records
 **strategy_reports**: workspace_id, user_id, period_days, summary, recommendations (json, each with evidence resolved by the server), missing_data (json), sample (json), ai_metadata (json)
 **report_settings**: workspace_id (unique), enabled, weekday, include_strategy, last_sent_at, last_error — the recipient is always the owner's account email
+
+
+## platform_settings (migration 0009)
+App-level integration settings entered in the Accounts page: `key` (PK, a Settings field name such as `x_client_id`), `value` (AES-GCM ciphertext when `is_secret`), `is_secret`, `updated_by`, timestamps. Overrides the matching .env value; removing the row restores it. Global to the installation, not per workspace. `TOKEN_ENCRYPTION_KEY` must stay in .env because it encrypts these secrets.

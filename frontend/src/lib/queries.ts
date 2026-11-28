@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   del, get, patch, post, put,
-  type AITestResult, type AuditEntry, type BrandProfile, type Fact, type Platform, type PlatformsResponse,
+  type AITestResult, type AuditEntry, type BrandProfile, type Fact, type Platform, type PlatformsResponse, type PlatformConfig,
   type SocialAccount, type Workspace, type ContentItem, type Variant, type PlatformRule, type GenerateRequest, type AIUsage,
   type MediaAsset, type ReviewEntry, type CalendarEntry, type Attempt, type Automation, upload,
   type AnalyticsOverview, type PostMetricsRow, type BestTimes, type SyncSummary,
@@ -63,6 +63,24 @@ export function useAiTest() {
 
 export function usePlatforms() {
   return useQuery({ queryKey: ['platforms'], queryFn: () => get<PlatformsResponse>('/platforms') })
+}
+
+export function usePlatformConfig() {
+  return useQuery({ queryKey: ['platform-config'], queryFn: () => get<PlatformConfig>('/platform-config') })
+}
+
+/** Saving credentials changes which platforms count as configured, so both lists refresh. */
+export function usePlatformConfigMutations() {
+  const qc = useQueryClient()
+  const done = (data: PlatformConfig) => {
+    qc.setQueryData(['platform-config'], data)
+    void qc.invalidateQueries({ queryKey: ['platforms'] })
+  }
+  return {
+    save: useMutation({ mutationFn: (v: { group: string; values: Record<string, string | boolean> }) => put<PlatformConfig>(`/platform-config/${v.group}`, { values: v.values }), onSuccess: done }),
+    clear: useMutation({ mutationFn: (v: { group: string; key: string }) => del<PlatformConfig>(`/platform-config/${v.group}/${v.key}`), onSuccess: done }),
+    verifyMeta: useMutation({ mutationFn: () => post<{ ok: boolean; message: string }>('/platform-config/meta/verify') }),
+  }
 }
 
 export function useAccounts() {

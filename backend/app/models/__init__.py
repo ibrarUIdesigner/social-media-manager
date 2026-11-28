@@ -158,6 +158,20 @@ class AccountToken(Base, Timestamps):
     scopes: Mapped[list] = mapped_column(JSON, default=list)
 
 
+class PlatformSetting(Base, Timestamps):
+    """App-level integration settings entered in the UI (developer app ids, secrets, URLs).
+
+    Overrides the matching .env value. Secrets are AES-GCM encrypted; they never leave the
+    backend. Global to the installation (the developer app is shared by every workspace).
+    """
+
+    __tablename__ = "platform_settings"
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)  # ciphertext when is_secret
+    is_secret: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
 class OAuthState(Base, Timestamps):
     __tablename__ = "oauth_states"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
