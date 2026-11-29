@@ -75,7 +75,7 @@ def test_mistral_request_and_response():
         seen["url"] == "https://api.mistral.ai/v1/chat/completions"
         and seen["auth"] == "Bearer mk-SECRET-1"
     )
-    assert seen["body"]["model"] == "mistral-small-latest" and seen["body"]["max_tokens"] == 300
+    assert seen["body"]["model"] == "mistral-small-latest" and seen["body"]["max_tokens"] == 600  # x2 headroom
     assert [m["role"] for m in seen["body"]["messages"]] == ["system", "user"]
     assert (r.text, r.input_tokens, r.output_tokens) == ("Bonjour", 11, 7)
 

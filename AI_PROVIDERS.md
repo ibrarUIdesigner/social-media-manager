@@ -27,6 +27,23 @@ Entered on **AI models** (stored AES-GCM encrypted in `platform_settings`, write
 ## Usage and cost
 Each call is stored with the provider that answered, the model, tokens and, when fallback happened, the trail (`mistral:ratelimited`). Cost uses the model's own prices when you entered them, else the global `AI_PRICE_*` values, else it shows Unavailable. Nothing is guessed.
 
+## Current routes (set 2026-11-29 from a live benchmark)
+One realistic call per model: the planner's strict JSON format for three ideas, timed, then read for writing. Results (free models, Facebook-page style prompt): `gpt-oss-120b` 2.3 s, `gpt-oss-20b` 1.9 s, `allam-2-7b` 1.2 s (generic writing), `particle-1` 5 s, `ernie-5.5-flash` 10 s, `lfm-3-1.7b` 9 s (hashtag-stuffed, generic), `nemotron-3.5-super-vl` 10 s, `nemotron-3-ultra` 19 s, `nemotron-3.5-lightning` 18 s, `flint` 58 s. All returned valid JSON once given token headroom. **Not usable yet:** `gemma-4-26b/31b` (OpenRouter) and `qwen3.8-27b` (Groq) answered HTTP 429 on every try, so they are in the catalog but in no route.
+
+| Job | Primary | Fallbacks (in order) |
+|---|---|---|
+| Writing posts | Groq gpt-oss-120b | ernie-5.5-flash, particle-1 |
+| Repurposing | Groq gpt-oss-120b | particle-1, ernie-5.5-flash |
+| Short rewrites and replies | Groq gpt-oss-20b (fastest good) | gpt-oss-120b, particle-1 |
+| Post ideas | particle-1 | ernie-5.5-flash, gpt-oss-120b |
+| Content planning | Groq gpt-oss-120b | ernie-5.5-flash, nemotron-3.5-super-vl |
+| Analysis and strategy | Groq gpt-oss-120b | nemotron-3-ultra, ernie-5.5-flash |
+| Everything else | Groq gpt-oss-120b | gpt-oss-20b, particle-1 |
+
+This is one small sample read by eye, not a quality ranking: change the order on the AI models page whenever your own results say otherwise. Fallbacks send your prompt to a second provider (OpenRouter), which is why each fallback model has to be switched on.
+
+Reasoning models can spend the whole output budget thinking and return nothing (seen on OpenRouter's free models). Mistral, OpenRouter and Cloudflare therefore get x2, x4 and x2 token headroom, like Gemini and Groq already had; it is a ceiling, not extra spend.
+
 ## Tested, and not
 - Unit-tested with mock HTTP: every provider's request and response format, typed errors without key leakage, model lists, retries, fallback rules, rest periods, strategies, route resolution, the settings API, task wiring, usage records.
 - Live on 2026-11-29 with the supplied keys: model lists for Mistral, OpenRouter, Gemini, Groq; a one-word reply from OpenRouter (a free model) and Groq. **Mistral** listed models but answered HTTP 402 (the account has no credit). **Cloudflare** is not checked: it needs the Account ID, and the token is rejected by the user-token verify endpoint (which does not apply to account tokens, so this is inconclusive). **Gemini**: the model list includes models the key cannot call (a 404 for `gemini-2.5-flash`); use Test to find ones that work.

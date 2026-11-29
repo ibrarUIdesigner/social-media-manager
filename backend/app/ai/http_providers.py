@@ -160,6 +160,11 @@ class _ChatCompletions:
 
     name = ""
     label = ""
+    # Reasoning models spend part of the output budget thinking and then return no text if it runs
+    # out (seen live on OpenRouter's free models). Gemini and Groq already get x4 headroom for the
+    # same reason; this is the same idea, per provider. It is a ceiling, not a spend: a model that
+    # does not reason simply stops sooner.
+    headroom = 1
 
     def __init__(self, api_key: str, model: str) -> None:
         self._key = api_key
@@ -174,7 +179,7 @@ class _ChatCompletions:
     def _body(self, system: str, prompt: str, max_tokens: int) -> dict:
         return {
             "model": self._model,
-            "max_tokens": max(max_tokens, 1),
+            "max_tokens": max(max_tokens, 1) * self.headroom,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": prompt},
@@ -224,6 +229,7 @@ class MistralProvider(_ChatCompletions):
 
     name = "mistral"
     label = "Mistral"
+    headroom = 2
 
     def _url(self) -> str:
         return "https://api.mistral.ai/v1/chat/completions"
@@ -234,6 +240,7 @@ class OpenRouterProvider(_ChatCompletions):
 
     name = "openrouter"
     label = "OpenRouter"
+    headroom = 4
 
     def _url(self) -> str:
         return "https://openrouter.ai/api/v1/chat/completions"
@@ -253,6 +260,7 @@ class CloudflareProvider(_ChatCompletions):
 
     name = "cloudflare"
     label = "Cloudflare Workers AI"
+    headroom = 2
 
     def __init__(self, api_key: str, model: str, account_id: str) -> None:
         super().__init__(api_key, model)
