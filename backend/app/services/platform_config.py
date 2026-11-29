@@ -154,6 +154,28 @@ GROUPS: dict[str, dict] = {
             ),
         ],
     },
+    "ai_edenai": {
+        "label": "Eden AI",
+        "platforms": [],
+        "docs": "https://app.edenai.run/",
+        "steps": [
+            "Create an API key in your Eden AI account and paste it here. Free models are marked as free when you add models."
+        ],
+        "fields": [
+            Field("edenai_api_key", "API key", "secret", "Encrypted at rest. Never shown again.")
+        ],
+    },
+    "ai_aimlapi": {
+        "label": "AI/ML API",
+        "platforms": [],
+        "docs": "https://aimlapi.com/app/keys",
+        "steps": [
+            "Create an API key at aimlapi.com and paste it here. The account needs credit before models answer."
+        ],
+        "fields": [
+            Field("aimlapi_api_key", "API key", "secret", "Encrypted at rest. Never shown again.")
+        ],
+    },
     "ai_openrouter": {
         "label": "OpenRouter",
         "platforms": [],

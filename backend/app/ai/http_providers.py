@@ -41,6 +41,19 @@ def _error_for(label: str, r: httpx.Response) -> AIUnavailable:
     msg = f"{label} request failed: HTTP {code}"
     if code == 429:
         return AIRateLimited(msg, _retry_after(r))
+    text = r.text.lower() if r.content else ""
+    if any(
+        w in text
+        for w in (
+            "out of funds",
+            "insufficient credit",
+            "insufficient_credit",
+            "insufficient balance",
+            "top up your balance",
+            "billing",
+        )
+    ):
+        return AIAuthError(f"{msg} (out of credit)")
     if code in (401, 403):
         return AIAuthError(f"{msg} (check the API key and its permissions)")
     if code == 402:
@@ -165,6 +178,9 @@ class _ChatCompletions:
     # same reason; this is the same idea, per provider. It is a ceiling, not a spend: a model that
     # does not reason simply stops sooner.
     headroom = 1
+    # Gateways front many models and some reject a system message. On a 400/422 the request is
+    # retried once with the system text folded into the user message.
+    fold_system_on_reject = False
 
     def __init__(self, api_key: str, model: str) -> None:
         self._key = api_key
@@ -177,19 +193,25 @@ class _ChatCompletions:
         return {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}
 
     def _body(self, system: str, prompt: str, max_tokens: int) -> dict:
+        msgs = ([{"role": "system", "content": system}] if system else []) + [
+            {"role": "user", "content": prompt}
+        ]
         return {
             "model": self._model,
             "max_tokens": max(max_tokens, 1) * self.headroom,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": prompt},
-            ],
+            "messages": msgs,
         }
 
     def generate(self, system: str, prompt: str, max_tokens: int = 800) -> AIResult:
-        data = _post(
-            self.label, self._url(), self._headers(), self._body(system, prompt, max_tokens)
-        )
+        try:
+            data = _post(
+                self.label, self._url(), self._headers(), self._body(system, prompt, max_tokens)
+            )
+        except AIBadRequest:
+            if not self.fold_system_on_reject:
+                raise
+            folded = self._body("", system + "\n\n" + prompt, max_tokens)
+            data = _post(self.label, self._url(), self._headers(), folded)
         if isinstance(data.get("error"), dict) and not data.get("choices"):
             # OpenRouter can answer 200 with an error object for upstream failures.
             code = data["error"].get("code")
@@ -254,6 +276,31 @@ class OpenRouterProvider(_ChatCompletions):
         return h
 
 
+class EdenAIProvider(_ChatCompletions):
+    """https://www.edenai.co/docs/v3 : one OpenAI-compatible endpoint for hundreds of models;
+    model ids look like `vendor/model`. Many are reasoning models, hence the headroom."""
+
+    name = "edenai"
+    label = "Eden AI"
+    headroom = 4
+    fold_system_on_reject = True
+
+    def _url(self) -> str:
+        return "https://api.edenai.run/v3/chat/completions"
+
+
+class AIMLAPIProvider(_ChatCompletions):
+    """https://docs.aimlapi.com : OpenAI-compatible gateway at api.aimlapi.com/v1."""
+
+    name = "aimlapi"
+    label = "AI/ML API"
+    headroom = 4
+    fold_system_on_reject = True
+
+    def _url(self) -> str:
+        return "https://api.aimlapi.com/v1/chat/completions"
+
+
 class CloudflareProvider(_ChatCompletions):
     """https://developers.cloudflare.com/workers-ai/ : the account-scoped OpenAI-compatible
     endpoint. Needs the account id as well as the token; model ids look like `@cf/vendor/model`."""
@@ -312,6 +359,43 @@ def list_models(provider: str, key: str, account_id: str = "") -> list[dict]:
                     "free": pin == 0 and pout == 0,
                 }
             )
+    elif provider == "edenai":
+        d = _request("Eden AI", "GET", "https://api.edenai.run/v3/models", auth, timeout=30)
+        for m in d.get("data", []):
+            outs = (m.get("capabilities") or {}).get("output_modalities", ["text"])
+            if "text" not in outs or m.get("retirement_date"):
+                continue
+            p = m.get("pricing") or {}
+            try:
+                pin, pout = (
+                    float(p["input_cost_per_token"]) * 1e6,
+                    float(p["output_cost_per_token"]) * 1e6,
+                )
+            except (KeyError, TypeError, ValueError):
+                pin = pout = None
+            out.append(
+                {
+                    "id": m["id"],
+                    "label": m.get("model_name") or m["id"],
+                    "context": m.get("context_length"),
+                    "price_in": pin,
+                    "price_out": pout,
+                    "free": pin == 0 and pout == 0,
+                }
+            )
+    elif provider == "aimlapi":
+        d = _request("AI/ML API", "GET", "https://api.aimlapi.com/v1/models", auth, timeout=30)
+        for m in d.get("data", []):
+            if m.get("type") != "openai/chat-completions":
+                continue
+            info = m.get("info") or {}
+            out.append(
+                {
+                    "id": m["id"],
+                    "label": info.get("name") or m["id"],
+                    "context": info.get("contextLength"),
+                }
+            )
     elif provider == "groq":
         d = _request("Groq", "GET", "https://api.groq.com/openai/v1/models", auth, timeout=20)
         for m in d.get("data", []):
@@ -352,7 +436,7 @@ def list_models(provider: str, key: str, account_id: str = "") -> list[dict]:
                 out.append({"id": m["name"], "label": m["name"].split("/")[-1], "context": None})
     else:
         raise AIUnavailable("Unknown provider.")
-    return sorted(out, key=lambda m: m["id"])
+    return sorted(out, key=lambda m: (not m.get("free"), m["id"]))  # free models first
 
 
 def timed(fn):

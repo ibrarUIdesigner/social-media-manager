@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     openrouter_model: str = ""
     openrouter_site_url: str = ""  # optional app attribution sent to OpenRouter
     openrouter_app_name: str = "BrandPilot"
+    edenai_api_key: str = ""
+    edenai_model: str = ""
+    aimlapi_api_key: str = ""
+    aimlapi_model: str = ""
     ai_timeout_seconds: int = 60
     ai_max_retries: int = 2  # extra tries on the same model for timeouts, 5xx and short rate limits
     dev_print_reset_links: bool = False

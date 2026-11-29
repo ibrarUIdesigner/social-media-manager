@@ -1,7 +1,7 @@
 # AI_PROVIDERS — providers, models and routing
 
 ## What exists
-Five providers behind one interface (`generate(system, prompt, max_tokens)`): **Gemini, Groq, Mistral, Cloudflare Workers AI, OpenRouter** (Claude remains available through `AI_PROVIDER=claude`). Every AI feature (Studio, repurposing, ideas, image prompts, Planner, Strategist, reply suggestions) calls `get_ai_provider(task)` and gets a `RoutedProvider` that behaves like a single provider.
+Seven providers behind one interface (`generate(system, prompt, max_tokens)`): **Gemini, Groq, Mistral, Cloudflare Workers AI, OpenRouter, Eden AI, AI/ML API** (Claude remains available through `AI_PROVIDER=claude`). Every AI feature (Studio, repurposing, ideas, image prompts, Planner, Strategist, reply suggestions) calls `get_ai_provider(task)` and gets a `RoutedProvider` that behaves like a single provider.
 
 | Provider | Endpoint | Auth | Notes |
 |---|---|---|---|
@@ -9,6 +9,8 @@ Five providers behind one interface (`generate(system, prompt, max_tokens)`): **
 | Groq | `api.groq.com/openai/v1/chat/completions` | Bearer | unchanged |
 | Mistral | `api.mistral.ai/v1/chat/completions` | Bearer | typed content chunks are joined, thinking chunks dropped |
 | OpenRouter | `openrouter.ai/api/v1/chat/completions` | Bearer | optional `X-Title` and `HTTP-Referer`; an upstream error inside a 200 is treated as an error |
+| Eden AI | `api.edenai.run/v3/chat/completions` | Bearer | `vendor/model` ids; list from `/v3/models` (prices per token, so zero-priced models show as free); many reasoning models |
+| AI/ML API | `api.aimlapi.com/v1/chat/completions` | Bearer | list from `/v1/models` (chat models only; no prices given); needs account credit |
 | Cloudflare Workers AI | `api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions` | Bearer | needs the **Account ID** as well as the token |
 
 Model ids are never hard-coded. **Add models** lists what each provider's own endpoint returns for your key (`GET /v1/models` for Mistral, `/api/v1/models` for OpenRouter, `/openai/v1/models` for Groq, `/v1beta/models` for Gemini, `/accounts/{id}/ai/models/search` for Cloudflare). **Test** sends one tiny real request to that exact model.
@@ -43,6 +45,11 @@ One realistic call per model: the planner's strict JSON format for three ideas, 
 This is one small sample read by eye, not a quality ranking: change the order on the AI models page whenever your own results say otherwise. Fallbacks send your prompt to a second provider (OpenRouter), which is why each fallback model has to be switched on.
 
 Reasoning models can spend the whole output budget thinking and return nothing (seen on OpenRouter's free models). Mistral, OpenRouter and Cloudflare therefore get x2, x4 and x2 token headroom, like Gemini and Groq already had; it is a ceiling, not extra spend.
+
+## Eden AI and AI/ML API (added 2026-11-29)
+Both are gateways to many vendors' models through one OpenAI-style endpoint. Some models behind them reject a system message, so on a 400/422 the request is retried once with the system text folded into the user message (only for these two). Out-of-credit responses are reported as "out of credit" without echoing the provider's message.
+- **Eden AI** (key works): 1,317 text models listed, only 11 zero-priced. Added the general ones: `google/gemma-4-31b-it` and `google/gemma-4-26b-a4b-it` (valid JSON in 29-35 s, reasoning-heavy), `ovhcloud/Olala-v1.0-mini-7A1B` (8 s, weak writing, unrouted). `cohere/command-a-reasoning` answered 429 and `together_ai/Prism-ML/Ternary-Bonsai-27B` timed out at 60 s, so both are unrouted. Gemma 4 31B and 26B are appended as last-resort fallbacks (these two also gave 429 through OpenRouter).
+- **AI/ML API** (key valid, models listed, **account out of funds**: HTTP 403 "run out of funds"). Configured but nothing is routed to it until the account has credit.
 
 ## Tested, and not
 - Unit-tested with mock HTTP: every provider's request and response format, typed errors without key leakage, model lists, retries, fallback rules, rest periods, strategies, route resolution, the settings API, task wiring, usage records.

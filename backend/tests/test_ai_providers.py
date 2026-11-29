@@ -75,7 +75,9 @@ def test_mistral_request_and_response():
         seen["url"] == "https://api.mistral.ai/v1/chat/completions"
         and seen["auth"] == "Bearer mk-SECRET-1"
     )
-    assert seen["body"]["model"] == "mistral-small-latest" and seen["body"]["max_tokens"] == 600  # x2 headroom
+    assert (
+        seen["body"]["model"] == "mistral-small-latest" and seen["body"]["max_tokens"] == 600
+    )  # x2 headroom
     assert [m["role"] for m in seen["body"]["messages"]] == ["system", "user"]
     assert (r.text, r.input_tokens, r.output_tokens) == ("Bonjour", 11, 7)
 
@@ -736,3 +738,178 @@ def test_usage_records_the_provider_that_answered_and_the_fallback_trail(client)
         )
         row = db.scalar(select(AIUsage).where(AIUsage.feature == "studio.content"))
     assert row.provider == "openrouter" and row.fallback_from.startswith("mistral:")
+
+
+# ------------------------------------------------------------------ Eden AI and AI/ML API
+def test_eden_ai_request_response_and_headroom(monkeypatch):
+    monkeypatch.setattr(get_settings(), "edenai_api_key", "ed-SECRET-6")
+    seen = {}
+
+    def h(req: httpx.Request):
+        seen.update(
+            url=str(req.url), auth=req.headers["authorization"], body=json.loads(req.content)
+        )
+        return httpx.Response(
+            200,
+            json={
+                "status": "success",
+                "model": "gemma-4-31b-it",
+                "choices": [
+                    {
+                        "message": {"content": "OK", "reasoning_content": "thinking..."},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 13, "completion_tokens": 51},
+            },
+        )
+
+    serve(h)
+    r = rt.build("edenai", "google/gemma-4-31b-it").generate("sys", "p", 100)
+    assert (
+        seen["url"] == "https://api.edenai.run/v3/chat/completions"
+        and seen["auth"] == "Bearer ed-SECRET-6"
+    )
+    assert seen["body"]["model"] == "google/gemma-4-31b-it" and seen["body"]["max_tokens"] == 400
+    assert (r.text, r.input_tokens, r.output_tokens) == ("OK", 13, 51) and "thinking" not in r.text
+
+
+def test_reasoning_that_uses_the_whole_budget_is_an_error_not_an_empty_draft():
+    serve(
+        lambda req: httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {"content": None, "reasoning_content": "still thinking"},
+                        "finish_reason": "length",
+                    }
+                ]
+            },
+        )
+    )
+    with pytest.raises(AIUnavailable, match="token limit"):
+        hp.EdenAIProvider("k", "m").generate("s", "p")
+
+
+def test_aimlapi_request_goes_to_its_own_gateway():
+    seen = {}
+
+    def h(req: httpx.Request):
+        seen.update(url=str(req.url), body=json.loads(req.content))
+        return httpx.Response(200, json=chat("hello", "google/gemma-4-31b-it"))
+
+    serve(h)
+    assert hp.AIMLAPIProvider("k", "google/gemma-4-31b-it").generate("s", "p", 50).text == "hello"
+    assert (
+        seen["url"] == "https://api.aimlapi.com/v1/chat/completions"
+        and seen["body"]["max_tokens"] == 200
+    )
+
+
+@pytest.mark.parametrize("cls", [hp.EdenAIProvider, hp.AIMLAPIProvider])
+def test_gateways_retry_once_with_the_system_text_folded_in_when_it_is_rejected(cls):
+    bodies = []
+
+    def h(req: httpx.Request):
+        b = json.loads(req.content)
+        bodies.append(b)
+        if any(m["role"] == "system" for m in b["messages"]):
+            return httpx.Response(400, json={"error": "system messages are not supported"})
+        return httpx.Response(200, json=chat("folded ok"))
+
+    serve(h)
+    assert cls("k", "m").generate("BE BRIEF", "Write a post", 50).text == "folded ok"
+    assert len(bodies) == 2 and bodies[1]["messages"] == [
+        {"role": "user", "content": "BE BRIEF\n\nWrite a post"}
+    ]
+
+
+def test_other_providers_do_not_fold_the_system_text():
+    serve(lambda req: httpx.Response(400, json={}))
+    with pytest.raises(AIBadRequest):
+        hp.MistralProvider("k", "m").generate("s", "p")
+
+
+def test_running_out_of_credit_is_reported_as_such_without_the_response_body():
+    serve(
+        lambda req: httpx.Response(
+            403,
+            json={
+                "message": "You've run out of funds. Please top up your balance: https://example/billing"
+            },
+        )
+    )
+    with pytest.raises(AIAuthError, match="out of credit") as e:
+        hp.AIMLAPIProvider("k", "m").generate("s", "p")
+    assert "top up" not in str(e.value) and "http" not in str(e.value)
+
+
+def test_eden_and_aiml_model_lists_filter_and_put_free_models_first():
+    def h(req: httpx.Request):
+        if "edenai" in str(req.url):
+            return httpx.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "id": "x/paid",
+                            "model_name": "Paid",
+                            "context_length": 8000,
+                            "capabilities": {"output_modalities": ["text"]},
+                            "pricing": {
+                                "input_cost_per_token": 1e-6,
+                                "output_cost_per_token": 2e-6,
+                            },
+                        },
+                        {
+                            "id": "x/free",
+                            "model_name": "Free",
+                            "context_length": 9000,
+                            "capabilities": {"output_modalities": ["text"]},
+                            "pricing": {"input_cost_per_token": 0, "output_cost_per_token": 0},
+                        },
+                        {
+                            "id": "x/image",
+                            "capabilities": {"output_modalities": ["image"]},
+                            "pricing": {},
+                        },
+                        {
+                            "id": "x/retired",
+                            "capabilities": {"output_modalities": ["text"]},
+                            "retirement_date": "2026-01-01",
+                            "pricing": {},
+                        },
+                    ]
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "a/chat",
+                        "type": "openai/chat-completions",
+                        "info": {"name": "Chat A", "contextLength": 5000},
+                    },
+                    {"id": "a/video", "type": "internal/video-generations/submit", "info": {}},
+                ]
+            },
+        )
+
+    serve(h)
+    eden = hp.list_models("edenai", "k")
+    assert (
+        [m["id"] for m in eden] == ["x/free", "x/paid"]
+        and eden[0]["free"]
+        and eden[1]["price_in"] == pytest.approx(1.0)
+    )
+    assert [m["id"] for m in hp.list_models("aimlapi", "k")] == ["a/chat"]
+
+
+def test_the_two_new_providers_are_in_the_registry_and_the_settings_groups(client):
+    hh = hdr(client)
+    ids = {p["id"]: p for p in client.get("/api/ai-config", headers=hh).json()["providers"]}
+    assert {"edenai", "aimlapi"} <= set(ids) and ids["edenai"]["group"] == "ai_edenai"
+    groups = {g["id"] for g in client.get("/api/platform-config", headers=hh).json()["groups"]}
+    assert {"ai_edenai", "ai_aimlapi"} <= groups

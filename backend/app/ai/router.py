@@ -48,9 +48,14 @@ PROVIDERS: dict[str, str] = {
     "mistral": "Mistral",
     "cloudflare": "Cloudflare Workers AI",
     "openrouter": "OpenRouter",
+    "edenai": "Eden AI",
+    "aimlapi": "AI/ML API",
     "claude": "Claude",
 }
-GROUP_OF = {p: f"ai_{p}" for p in ("gemini", "groq", "mistral", "cloudflare", "openrouter")}
+GROUP_OF = {
+    p: f"ai_{p}"
+    for p in ("gemini", "groq", "mistral", "cloudflare", "openrouter", "edenai", "aimlapi")
+}
 
 _sleep = time.sleep  # tests replace this so retries do not wait
 
@@ -63,6 +68,8 @@ def key_of(provider: str) -> str:
         "mistral": s.mistral_api_key,
         "cloudflare": s.cloudflare_api_token,
         "openrouter": s.openrouter_api_key,
+        "edenai": s.edenai_api_key,
+        "aimlapi": s.aimlapi_api_key,
         "claude": s.anthropic_api_key,
     }.get(provider, "")
 
@@ -86,6 +93,10 @@ def build(provider: str, model: str) -> AIProvider:
         return hp.MistralProvider(key, model)
     if provider == "openrouter":
         return hp.OpenRouterProvider(key, model)
+    if provider == "edenai":
+        return hp.EdenAIProvider(key, model)
+    if provider == "aimlapi":
+        return hp.AIMLAPIProvider(key, model)
     if provider == "cloudflare":
         return hp.CloudflareProvider(key, model, s.cloudflare_account_id)
     if provider == "claude":
@@ -106,6 +117,8 @@ def legacy() -> tuple[str, str] | None:
         "mistral": s.mistral_model,
         "cloudflare": s.cloudflare_model,
         "openrouter": s.openrouter_model,
+        "edenai": s.edenai_model,
+        "aimlapi": s.aimlapi_model,
     }.get(p, "")
     return (p, model) if p in PROVIDERS and configured(p) and model else None
 
