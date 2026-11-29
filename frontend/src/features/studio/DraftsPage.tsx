@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronRight, PenLine, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -10,7 +9,7 @@ import { useToast } from '../../components/ui/Toast'
 import { ApiError, type ContentItem, type VariantStatus } from '../../lib/api'
 import { cn, timeAgo } from '../../lib/cn'
 import { useContentList, useProfile, useStudioMutations } from '../../lib/queries'
-import { PLATFORM_DOT, PLATFORM_LABEL, ALL_PLATFORMS } from './badges'
+import { PLATFORM_DOT, PLATFORM_LABEL, ALL_PLATFORMS, StatusBadge } from './badges'
 
 const TABS: { id: '' | VariantStatus; label: string }[] = [
   { id: '', label: 'All' },
@@ -29,36 +28,52 @@ const DOT: Record<string, string> = {
   published: 'bg-success', scheduled: 'bg-brand', publishing: 'bg-brand', approved: 'bg-brand/60',
   needs_review: 'bg-warning', failed: 'bg-danger', draft: 'bg-line-strong', cancelled: 'bg-line-strong',
 }
-const READY: VariantStatus[] = ['approved', 'scheduled', 'publishing', 'published']
 
-/** One idea as one dense row: title and first line, a mark per platform version with its state, pillar, age. */
+/** The one status that best describes an idea whose versions may be at different stages. */
+function overall(vs: ContentItem['variants']): { status: VariantStatus; label: string } {
+  const has = (x: VariantStatus) => vs.some((v) => v.status === x)
+  if (vs.length === 0) return { status: 'draft', label: 'Draft' }
+  if (has('failed')) return { status: 'failed', label: 'Failed' }
+  if (vs.every((v) => v.status === 'published')) return { status: 'published', label: 'Published' }
+  if (has('needs_review')) return { status: 'needs_review', label: 'Needs review' }
+  if (has('publishing')) return { status: 'publishing', label: 'Publishing' }
+  if (has('draft')) return { status: 'draft', label: has('published') ? 'Partly published' : 'Draft' }
+  if (has('approved')) return { status: 'approved', label: has('published') ? 'Partly published' : 'Approved' }
+  if (has('scheduled')) return { status: 'scheduled', label: has('published') ? 'Partly published' : 'Scheduled' }
+  return { status: vs[0].status, label: LABEL[vs[0].status] }
+}
+
+/** One idea as one dense row: title and first line, the overall status, and a labelled chip per platform version. */
 function Row({ it, onOpen, onDelete }: { it: ContentItem; onOpen: () => void; onDelete: () => void }) {
-  const needsYou = it.variants.some((v) => v.status === 'needs_review' || v.status === 'failed')
   const excerpt = (it.variants.find((v) => v.body)?.body ?? '').replace(/\s+/g, ' ')
-  const ready = it.variants.filter((v) => READY.includes(v.status)).length
+  const ov = overall(it.variants)
   return (
     <div className="group relative flex items-center transition-colors hover:bg-surface-sunken/60 focus-within:bg-surface-sunken/60">
       <button type="button" onClick={onOpen} aria-label={`Open ${it.title}`}
-        className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-3 pl-4 pr-2 text-left focus-visible:outline-none sm:grid-cols-[minmax(0,1fr)_auto_9.5rem_4.5rem] sm:pl-5">
+        className="grid min-w-0 flex-1 grid-cols-1 gap-x-4 gap-y-2 py-3 pl-4 pr-2 text-left focus-visible:outline-none sm:grid-cols-[minmax(0,1fr)_minmax(0,19rem)_4.5rem] sm:items-center sm:pl-5">
         <span className="min-w-0">
-          <span className="flex items-center gap-2">
-            {needsYou && <span className="size-1.5 shrink-0 rounded-full bg-warning" role="img" aria-label="Needs your attention" />}
+          <span className="flex flex-wrap items-center gap-2">
             <span className="truncate text-small font-semibold">{it.title}</span>
+            <span className={ov.label === 'Partly published' ? 'rounded-full bg-success-soft px-2 py-0.5 text-caption text-success-ink' : undefined}>
+              {ov.label === 'Partly published' ? 'Partly published' : <StatusBadge status={ov.status} />}
+            </span>
           </span>
           <span className="mt-0.5 block truncate text-caption text-ink-muted">{excerpt || 'No text yet'}</span>
+          <span className="mt-0.5 block truncate text-caption text-ink-muted/80">{it.pillar || 'No pillar'}</span>
         </span>
 
-        <span className="flex items-center gap-1.5" aria-label={`${ready} of ${it.variants.length} versions approved or beyond`}>
+        <span className="flex flex-wrap gap-1.5" aria-label="Versions">
           {it.variants.map((v) => (
-            <span key={v.id} className="relative" title={`${PLATFORM_LABEL[v.platform]} · ${LABEL[v.status]}`}>
-              <span className="grid size-6 place-items-center rounded-md font-display text-[11px] text-white" style={{ background: PLATFORM_DOT[v.platform] }} aria-hidden>{PLATFORM_LABEL[v.platform][0]}</span>
-              <span className={cn('absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-surface', DOT[v.status])} aria-hidden />
-              <span className="sr-only">{PLATFORM_LABEL[v.platform]}: {LABEL[v.status]}</span>
+            <span key={v.id} title={`${PLATFORM_LABEL[v.platform]} · ${LABEL[v.status]}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface py-0.5 pl-1 pr-2 text-caption">
+              <span className="grid size-4 place-items-center rounded-full font-display text-[9px] text-white" style={{ background: PLATFORM_DOT[v.platform] }} aria-hidden>{PLATFORM_LABEL[v.platform][0]}</span>
+              <span className="font-medium">{PLATFORM_LABEL[v.platform]}</span>
+              <span className={cn('size-1.5 rounded-full', DOT[v.status])} aria-hidden />
+              <span className="text-ink-muted">{LABEL[v.status]}{v.status === 'scheduled' && v.scheduled_for ? ` ${new Date(v.scheduled_for).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}</span>
             </span>
           ))}
         </span>
 
-        <span className="hidden truncate text-caption text-ink-muted sm:block">{it.pillar || 'No pillar'}</span>
         <time className="hidden text-right text-caption text-ink-muted sm:block" dateTime={it.created_at}>{timeAgo(it.created_at)}</time>
       </button>
       <span className="flex shrink-0 items-center pr-3">
@@ -105,6 +120,7 @@ export function DraftsPage() {
         <div>
           <p className="eyebrow">Drafts</p>
           <h1 className="mt-1 text-display-md">Everything you have written</h1>
+          <p className="mt-1 max-w-xl text-small text-ink-muted">Every idea with the state of each platform version. Anything still waiting for a decision or a time is also in <Link to="/approvals" className="font-medium text-brand-ink hover:underline">Approvals</Link>.</p>
         </div>
         <Link to="/studio"><Button icon={<PenLine className="size-4" />}>New content</Button></Link>
       </header>
@@ -144,17 +160,15 @@ export function DraftsPage() {
           action={!filtered ? <Link to="/studio"><Button>Open Content Studio</Button></Link> : <Button variant="secondary" onClick={clear}>Clear filters</Button>} /></div>
       ) : (
         <section aria-label="Drafts" className="overflow-hidden rounded-card border border-line bg-surface shadow-xs">
-          <div className="hidden grid-cols-[minmax(0,1fr)_auto_9.5rem_4.5rem] gap-x-4 border-b border-line bg-surface-sunken/50 py-2 pl-5 pr-12 text-caption font-medium uppercase tracking-wide text-ink-muted sm:grid" aria-hidden>
-            <span>Idea</span><span>Versions</span><span>Pillar</span><span className="text-right">Created</span>
+          <div className="hidden grid-cols-[minmax(0,1fr)_minmax(0,19rem)_4.5rem] gap-x-4 border-b border-line bg-surface-sunken/50 py-2 pl-5 pr-12 text-caption font-medium uppercase tracking-wide text-ink-muted sm:grid" aria-hidden>
+            <span>Idea and status</span><span>Versions by platform</span><span className="text-right">Created</span>
           </div>
           <ul className="divide-y divide-line">
-            <AnimatePresence initial={false}>
-              {shown.map((it) => (
-                <motion.li key={it.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.15 }}>
-                  <Row it={it} onOpen={() => nav(`/studio?item=${it.id}`)} onDelete={() => setToDelete(it)} />
-                </motion.li>
-              ))}
-            </AnimatePresence>
+            {shown.map((it) => (
+              <li key={it.id}>
+                <Row it={it} onOpen={() => nav(`/studio?item=${it.id}`)} onDelete={() => setToDelete(it)} />
+              </li>
+            ))}
           </ul>
           <p className="border-t border-line bg-surface-sunken/30 px-5 py-2 text-caption text-ink-muted" aria-live="polite">{shown.length} of {all.length} {all.length === 1 ? 'idea' : 'ideas'}</p>
         </section>
