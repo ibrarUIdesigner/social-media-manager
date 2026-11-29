@@ -477,6 +477,19 @@ def test_analytics_tick_runs_for_all_workspaces_and_job_is_registered(client, mo
         s.shutdown(wait=False)
 
 
+def test_background_jobs_also_run_soon_after_startup_not_only_after_a_full_interval(monkeypatch):
+    """A backend restarted more often than the 3 hour metrics interval used to never sync."""
+    monkeypatch.setattr(get_settings(), "scheduler_enabled", True)
+    s = start_scheduler()
+    try:
+        now = datetime.now(UTC)
+        for job_id in ("analytics-tick", "inbox-tick", "automation-tick"):
+            due = s.get_job(job_id).next_run_time
+            assert now <= due <= now + timedelta(minutes=2), job_id
+    finally:
+        s.shutdown(wait=False)
+
+
 def test_analytics_is_isolated_and_requires_login(client):
     hh, wid, ids, posts = full_world(client)
     sync(wid, force=True)

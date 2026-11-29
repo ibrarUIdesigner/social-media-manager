@@ -3,7 +3,7 @@ restart loses nothing; the atomic claim in publish_variant makes overlapping wor
 Job functions take plain IDs so a later move to Celery + Redis is a wiring change only."""
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
@@ -100,6 +100,13 @@ def start_scheduler() -> BackgroundScheduler | None:
     if not s.scheduler_enabled:
         return None
     sched = BackgroundScheduler(timezone="UTC")
+
+    def soon(seconds: int) -> datetime:
+        # An interval job otherwise waits a whole interval after every start, so a backend that is
+        # restarted more often than that (metrics: every 3 hours) would never run it. Each
+        # background job also runs once shortly after startup; they are all safe to repeat.
+        return datetime.now(UTC) + timedelta(seconds=seconds)
+
     sched.add_job(
         tick,
         "interval",
@@ -115,6 +122,7 @@ def start_scheduler() -> BackgroundScheduler | None:
         max_instances=1,
         coalesce=True,
         id="analytics-tick",
+        next_run_time=soon(45),
     )
     sched.add_job(
         inbox_tick,
@@ -123,6 +131,7 @@ def start_scheduler() -> BackgroundScheduler | None:
         max_instances=1,
         coalesce=True,
         id="inbox-tick",
+        next_run_time=soon(75),
     )
     sched.add_job(
         automation_job,
@@ -131,6 +140,7 @@ def start_scheduler() -> BackgroundScheduler | None:
         max_instances=1,
         coalesce=True,
         id="automation-tick",
+        next_run_time=soon(20),
     )
     sched.start()
     log.info("Scheduler started (every %ss)", s.scheduler_interval_seconds)
