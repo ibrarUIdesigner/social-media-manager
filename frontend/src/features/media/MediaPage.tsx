@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { Film, Image as ImageIcon, ImagePlus, Trash2, UploadCloud } from 'lucide-react'
-import { useRef, useState, type DragEvent } from 'react'
+import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
 import { Segmented, SearchInput, Select, controlCls } from '../../components/ui/Controls'
@@ -169,40 +169,97 @@ function MediaDetail({ asset, onClose }: { asset: MediaAsset; onClose: () => voi
   )
 }
 
+const UPLOAD_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,video/mp4,video/quicktime'
+
+/** Choose from the library, or upload right here (drop, browse or paste) so the Media page is not a detour. */
 export function MediaPicker({ open, onClose, selected, onSave, saving }: {
   open: boolean; onClose: () => void; selected: string[]; onSave: (ids: string[]) => void; saving?: boolean
 }) {
+  const toast = useToast()
+  const up = useMediaMutations()
   const [pick, setPick] = useState<string[]>(selected)
   const [q, setQ] = useState('')
+  const [drag, setDrag] = useState(false)
+  const [busy, setBusy] = useState<Record<string, number>>({})
+  const input = useRef<HTMLInputElement>(null)
   const list = useMedia({ q })
   const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
+
+  const send = async (files: FileList | File[]) => {
+    const added: string[] = []
+    for (const file of Array.from(files)) {
+      setBusy((b) => ({ ...b, [file.name]: 0 }))
+      try {
+        const a = await up.upload.mutateAsync({ file, category: 'uploaded', alt_text: '', tags: '', onProgress: (f) => setBusy((b) => ({ ...b, [file.name]: f })) })
+        added.push(a.id)
+      } catch (e) {
+        toast.error(`${file.name}: ${e instanceof ApiError ? e.message : 'upload failed'}`)
+      } finally {
+        setBusy((b) => { const { [file.name]: _done, ...rest } = b; return rest })
+      }
+    }
+    // What was just uploaded is what you want on this post, so it is selected for you.
+    if (added.length) { setPick(added); setQ(''); toast.success(added.length === 1 ? 'Uploaded and selected' : `${added.length} files uploaded and selected`) }
+  }
+  const onDrop = (e: DragEvent) => { e.preventDefault(); setDrag(false); if (e.dataTransfer.files.length) void send(e.dataTransfer.files) }
+  const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith('image/'))
+    if (files.length) { e.preventDefault(); void send(files) }
+  }
+  const uploading = Object.keys(busy).length > 0
+
   return (
-    <Modal open={open} onClose={onClose} title="Attach media" icon={ImagePlus} description="Pick from your media library.">
-      <Input label="Search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, tag or alt text" />
-      <div className="mt-3 max-h-72 overflow-y-auto">
-        {!list.data ? <Skeleton className="h-24" /> : list.data.length === 0 ? (
-          <p className="py-6 text-center text-muted">No media. Upload files in the Media library first.</p>
-        ) : (
-          <ul className="grid grid-cols-3 gap-2">
-            {list.data.map((a) => {
-              const on = pick.includes(a.id)
-              return (
-                <li key={a.id}>
-                  <button role="checkbox" aria-checked={on} onClick={() => toggle(a.id)}
-                    className={cn('block w-full overflow-hidden rounded-card border-2 text-left', on ? 'border-brand shadow-sm' : 'border-transparent hover:border-line')}>
-                    <MediaThumb id={a.id} mime={a.mime_type} alt={a.alt_text || a.original_name} className="aspect-square w-full" />
-                    <span className="block truncate px-1 py-0.5 text-xs">{a.original_name}</span>
-                  </button>
+    <Modal open={open} onClose={onClose} size="lg" title="Attach media" icon={ImagePlus} description="Upload an image, or pick one from your media library.">
+      <div onPaste={onPaste} className="space-y-3">
+        <div onDragOver={(e) => { e.preventDefault(); setDrag(true) }} onDragLeave={() => setDrag(false)} onDrop={onDrop}
+          className={cn('flex flex-wrap items-center gap-3 rounded-card border-2 border-dashed px-4 py-3 transition-colors', drag ? 'border-brand bg-brand-soft' : 'border-line-strong/40 bg-surface-sunken/40')}>
+          <span className={cn('grid size-10 shrink-0 place-items-center rounded-lg', drag ? 'bg-brand text-brand-on' : 'bg-brand-soft text-brand-ink')}><UploadCloud className="size-5" aria-hidden /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-small font-medium">{drag ? 'Release to upload' : 'Drop an image here, paste one, or browse'}</p>
+            <p className="text-caption text-ink-muted">PNG, JPEG, GIF or WebP up to 10 MB. MP4 or MOV up to 100 MB. Checked from the file itself.</p>
+          </div>
+          <Button type="button" variant="secondary" loading={uploading} icon={<UploadCloud className="size-4" />} onClick={() => input.current?.click()}>Upload</Button>
+          <input ref={input} type="file" multiple accept={UPLOAD_ACCEPT} className="sr-only" aria-label="Choose files to upload"
+            onChange={(e) => { if (e.target.files?.length) void send(e.target.files); e.target.value = '' }} />
+          {uploading && (
+            <ul role="status" className="basis-full space-y-1.5">
+              {Object.entries(busy).map(([name, f]) => (
+                <li key={name} className="flex items-center gap-3 text-caption">
+                  <span className="w-40 truncate">{name}</span>
+                  <ProgressBar className="max-w-48" value={f} label={`Uploading ${name}`} />
+                  <span className="tabular text-ink-muted">{f >= 1 ? 'Processing' : `${Math.round(f * 100)}%`}</span>
                 </li>
-              )
-            })}
-          </ul>
-        )}
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <Input label="Search your library" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, tag or alt text" />
+        <div className="max-h-72 overflow-y-auto">
+          {!list.data ? <Skeleton className="h-24" /> : list.data.length === 0 ? (
+            <p className="py-6 text-center text-small text-ink-muted">{q ? 'Nothing matches that search.' : 'No media yet. Upload your first image above.'}</p>
+          ) : (
+            <ul className="grid grid-cols-3 gap-2">
+              {list.data.map((a) => {
+                const on = pick.includes(a.id)
+                return (
+                  <li key={a.id}>
+                    <button role="checkbox" aria-checked={on} onClick={() => toggle(a.id)}
+                      className={cn('block w-full overflow-hidden rounded-card border-2 text-left', on ? 'border-brand shadow-sm' : 'border-transparent hover:border-line')}>
+                      <MediaThumb id={a.id} mime={a.mime_type} alt={a.alt_text || a.original_name} className="aspect-square w-full" />
+                      <span className="block truncate px-1 py-0.5 text-xs">{a.original_name}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+        <p className="text-xs text-ink-muted">One image per post is supported so far.</p>
       </div>
-      <p className="mt-2 text-xs text-ink-muted">One image per post is supported so far.</p>
       <ModalActions>
         <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button loading={saving} onClick={() => onSave(pick)}>Attach {pick.length || ''}</Button>
+        <Button loading={saving} disabled={uploading} onClick={() => onSave(pick)}>Attach {pick.length || ''}</Button>
       </ModalActions>
     </Modal>
   )
