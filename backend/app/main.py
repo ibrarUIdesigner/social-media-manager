@@ -9,6 +9,7 @@ from app.api import (
     analytics,
     auth,
     automation,
+    cron,
     inbox,
     leads,
     planner,
@@ -88,6 +89,7 @@ app.include_router(inbox.replies)
 app.include_router(leads.router)
 app.include_router(automation.router)
 app.include_router(publishing.public_router)
+app.include_router(cron.router)
 
 
 @app.get("/api/health", tags=["health"])

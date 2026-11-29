@@ -1,0 +1,26 @@
+# Vercel Hobby only allows daily crons, so GitHub Actions triggers the background jobs.
+# Needs repo secret CRON_SECRET (same value as the Vercel env var) and optional variable APP_URL.
+name: cron
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call job endpoints
+        env:
+          APP_URL: ${{ vars.APP_URL || 'https://social-media-manager-roan.vercel.app' }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          m=$((10#$(date -u +%M)))
+          h=$((10#$(date -u +%H)))
+          jobs="publish"
+          if [ $((m % 10)) -lt 5 ]; then jobs="$jobs automation"; fi
+          if [ $((m % 30)) -lt 5 ]; then jobs="$jobs inbox"; fi
+          if [ $((h % 3)) -eq 0 ] && [ "$m" -lt 5 ]; then jobs="$jobs analytics"; fi
+          for j in $jobs; do
+            curl -fsS --max-time 120 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/$j" || echo "job $j failed"
+            echo
+          done
