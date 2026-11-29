@@ -4,26 +4,22 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card, PageHeader } from '../../components/ui/Card'
-import { Badge, EmptyState, ErrorState, Skeleton } from '../../components/ui/Feedback'
+import { Badge, ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { Tooltip } from '../../components/ui/Tooltip'
 import { useToast } from '../../components/ui/Toast'
-import { type BusinessKpi, type Kpi, type Platform, type PlatformStats, type PostMetricsRow } from '../../lib/api'
+import { type BusinessKpi, type Kpi, type PlatformStats } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import { useBestTimes, useKpiHistory, useOverview, usePostRows, useSync } from '../../lib/queries'
+import { useBestTimes, useKpiHistory, useOverview, useSync } from '../../lib/queries'
 import { PLATFORM_DOT, PLATFORM_LABEL } from '../studio/badges'
-import { ago, fmtNum, fmtPct, reasonText } from './format'
+import { ago, fmtNum, fmtPct } from './format'
 import { Kpi as BusinessKpiCard } from '../leads/LeadsPage'
+import { PostsView } from './PostsView'
 
 const sel = 'h-9 rounded-input border border-border bg-surface px-2 text-sm focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30'
-const SORTS: [string, string][] = [
-  ['engagement_rate_impressions', 'Engagement rate (per impression)'], ['engagement_rate_reach', 'Engagement rate (per reach)'],
-  ['impressions', 'Impressions'], ['reach', 'Reach'], ['views', 'Views'], ['engagements', 'Engagements'],
-  ['likes', 'Likes'], ['comments', 'Comments'], ['shares', 'Shares'], ['saves', 'Saves'], ['link_clicks', 'Link clicks'],
-]
 const fmtKpi = (k: Kpi) => (k.value === null ? null : k.unit === 'percent' ? fmtPct(k.value) : fmtNum(k.value))
 
 export function AnalyticsPage() {
-  const [tab, setTab] = useState<'platform' | 'business'>('platform')
+  const [tab, setTab] = useState<'posts' | 'platform' | 'business'>('posts')
   const [days, setDays] = useState(30)
   const ov = useOverview(days)
   const sync = useSync()
@@ -56,7 +52,7 @@ export function AnalyticsPage() {
       )}
 
       <div role="tablist" aria-label="Analytics views" className="mb-5 inline-flex rounded-input bg-surface-2 p-1">
-        {([['platform', 'Platform metrics'], ['business', 'Business KPIs']] as const).map(([id, label]) => (
+        {([['posts', 'Posts by page'], ['platform', 'Platform metrics'], ['business', 'Business KPIs']] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
             className={cn('relative rounded-[5px] px-4 py-1.5 text-sm font-medium', tab === id ? 'text-text' : 'text-muted')}>
             {tab === id && <motion.span layoutId="an-tab" className="absolute inset-0 rounded-[5px] bg-surface shadow-card" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
@@ -67,13 +63,13 @@ export function AnalyticsPage() {
 
       {ov.isError ? <ErrorState message="Could not load analytics" onRetry={() => void ov.refetch()} /> : !ov.data ? (
         <div className="space-y-3"><Skeleton className="h-40" /><Skeleton className="h-64" /></div>
-      ) : tab === 'platform' ? <PlatformView platforms={ov.data.platforms} days={days} /> : <BusinessView kpis={ov.data.kpis} business={ov.data.business} />}
+      ) : tab === 'posts' ? <PostsView days={days} /> : tab === 'platform' ? <PlatformView platforms={ov.data.platforms} days={days} /> : <BusinessView kpis={ov.data.kpis} business={ov.data.business} />}
     </>
   )
 }
 
 // ------------------------------------------------------------------ platform metrics (raw)
-function PlatformView({ platforms, days }: { platforms: PlatformStats[]; days: number }) {
+function PlatformView({ platforms }: { platforms: PlatformStats[]; days: number }) {
   return (
     <div className="space-y-8">
       <section aria-label="Platforms">
@@ -81,7 +77,6 @@ function PlatformView({ platforms, days }: { platforms: PlatformStats[]; days: n
         <p className="mb-3 text-sm text-muted">Raw numbers as each platform reports them. Impressions, reach and views are different measurements and are never added together.</p>
         <div className="grid gap-3 lg:grid-cols-2">{platforms.map((p) => <PlatformCard key={p.platform} p={p} />)}</div>
       </section>
-      <Ranking days={days} />
     </div>
   )
 }
@@ -137,73 +132,6 @@ function PlatformCard({ p }: { p: PlatformStats }) {
         )}
       </AnimatePresence>
     </Card>
-  )
-}
-
-function Ranking({ days }: { days: number }) {
-  const [sort, setSort] = useState('engagement_rate_impressions')
-  const [platform, setPlatform] = useState('')
-  const [open, setOpen] = useState<string | null>(null)
-  const q = usePostRows(days, platform, sort)
-  const m = (r: PostMetricsRow, k: string) => r.metrics[k]
-  const cell = (r: PostMetricsRow, k: string, f: (n: number) => string = fmtNum) => m(r, k) !== undefined ? f(m(r, k)) : null
-  const Cell = ({ r, k }: { r: PostMetricsRow; k: string }) => cell(r, k) !== null
-    ? <span className="tabular">{cell(r, k)}</span>
-    : <span className="text-muted" title={reasonText(r.unavailable[k])}>Unavailable</span>
-  return (
-    <section aria-label="Content ranking">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <div><h2 className="text-base">Content ranking</h2><p className="text-sm text-muted">Posts lacking the chosen metric are listed last and unranked.</p></div>
-        <div className="flex flex-wrap gap-2">
-          <select aria-label="Rank by" className={sel} value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([v, l]) => <option key={v} value={v}>Rank by {l.toLowerCase()}</option>)}</select>
-          <select aria-label="Platform" className={sel} value={platform} onChange={(e) => setPlatform(e.target.value)}>
-            <option value="">All platforms</option>{(['linkedin', 'x', 'facebook', 'instagram'] as Platform[]).map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p]}</option>)}
-          </select>
-        </div>
-      </div>
-      {q.isError ? <ErrorState message="Could not load posts" onRetry={() => void q.refetch()} /> : !q.data ? <Skeleton className="h-40" /> : q.data.rows.length === 0 ? (
-        <Card><EmptyState title="No published posts in this period" body="Posts published through connected accounts appear here once their metrics are synced."
-          action={<Link to="/approvals"><Button>Review drafts</Button></Link>} /></Card>
-      ) : (
-        <Card className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead><tr className="border-b border-border text-xs text-muted">
-              <th className="px-4 py-2 font-medium">#</th><th className="px-2 py-2 font-medium">Post</th><th className="px-2 py-2 font-medium">Platform</th>
-              <th className="px-2 py-2 font-medium">Impressions</th><th className="px-2 py-2 font-medium">Reach</th><th className="px-2 py-2 font-medium">Views</th>
-              <th className="px-2 py-2 font-medium">Engagements</th><th className="px-2 py-2 font-medium">Rate / impr.</th><th className="px-2 py-2 font-medium">Rate / reach</th>
-              <th className="px-4 py-2 font-medium">Leads</th></tr></thead>
-            <tbody>
-              {q.data.rows.map((r) => (
-                <Fragment key={r.variant_id}>
-                  <tr className="cursor-pointer border-b border-border hover:bg-surface-2" onClick={() => setOpen(open === r.variant_id ? null : r.variant_id)}>
-                    <td className="px-4 py-2 text-muted">{r.rank ?? '–'}</td>
-                    <td className="max-w-56 truncate px-2 py-2 font-medium">{r.title}</td>
-                    <td className="px-2 py-2">{PLATFORM_LABEL[r.platform]}</td>
-                    <td className="px-2 py-2"><Cell r={r} k="impressions" /></td>
-                    <td className="px-2 py-2"><Cell r={r} k="reach" /></td>
-                    <td className="px-2 py-2"><Cell r={r} k="views" /></td>
-                    <td className="px-2 py-2">{r.derived.engagements !== null ? <span className="tabular">{fmtNum(r.derived.engagements)}</span> : <span className="text-muted">Unavailable</span>}</td>
-                    <td className="px-2 py-2">{r.derived.engagement_rate_impressions !== null ? <span className="tabular">{fmtPct(r.derived.engagement_rate_impressions)}</span> : <span className="text-muted">Unavailable</span>}</td>
-                    <td className="px-2 py-2">{r.derived.engagement_rate_reach !== null ? <span className="tabular">{fmtPct(r.derived.engagement_rate_reach)}</span> : <span className="text-muted">Unavailable</span>}</td>
-                    <td className="px-4 py-2 text-muted" title="Recorded by the Leads module (not built yet).">Unavailable</td>
-                  </tr>
-                  {open === r.variant_id && (
-                    <tr className="border-b border-border bg-bg"><td colSpan={10} className="px-4 py-3">
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <div><p className="eyebrow mb-1">Returned by the platform {r.captured_at ? `(${ago(r.captured_at)})` : ''}</p>
-                          {Object.keys(r.metrics).length === 0 ? <p className="text-muted">Nothing returned yet.</p> : <ul className="space-y-0.5">{Object.entries(r.metrics).map(([k, v]) => <li key={k} className="flex justify-between"><span className="capitalize">{k.replace('_', ' ')}</span><span className="tabular">{fmtNum(v)}</span></li>)}</ul>}</div>
-                        <div><p className="eyebrow mb-1">Unavailable and why</p>
-                          {Object.keys(r.unavailable).length === 0 ? <p className="text-muted">Nothing is missing.</p> : <ul className="space-y-1">{Object.entries(r.unavailable).map(([k, v]) => <li key={k}><span className="font-medium capitalize">{k.replace('_', ' ')}</span><span className="block text-xs text-muted">{reasonText(v)}</span></li>)}</ul>}</div>
-                      </div>
-                    </td></tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
-    </section>
   )
 }
 

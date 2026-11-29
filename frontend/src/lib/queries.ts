@@ -7,7 +7,7 @@ import {
   type AnalyticsOverview, type PostMetricsRow, type BestTimes, type SyncSummary,
   type InboxItem, type InboxDetail, type InboxSummary, type InboxSyncResult, type InboxStatus, type InboxIntent, type Reply,
   type AppNotification, type AutoStatus, type DailyPlan, type NotificationList, type ReportPreview, type ReportSettings, type StrategyReport,
-  type IdeasResult, type AiConfig, type AiModelInfo, type AiRouteInfo, type AvailableModel, type AiTestResult, type PlannerAccount, type PlannerPageData, type PlanItemInfo, type ContentPlanInfo, type PageSnapshotInfo, type PageAnalysisInfo, type PlannedCalendarEntry, type PlanFormat, type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
+  type IdeasResult, type AiConfig, type AiModelInfo, type AiRouteInfo, type AvailableModel, type AiTestResult, type PlannerAccount, type PlannerPageData, type PlanItemInfo, type ContentPlanInfo, type PageSnapshotInfo, type PageAnalysisInfo, type PlannedCalendarEntry, type PostsComparison, type PlanFormat, type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
 } from './api'
 import { useWorkspace } from './session'
 
@@ -280,10 +280,10 @@ export function useOverview(days = 30) {
   const { active } = useWorkspace()
   return useQuery({ queryKey: ['analytics', active.id, 'overview', days], queryFn: () => get<AnalyticsOverview>(`/analytics/overview?days=${days}`) })
 }
-export function usePostRows(days: number, platform: string, sort: string) {
+export function usePostRows(days: number, platform: string, sort: string, accountId = '') {
   const { active } = useWorkspace()
-  const qs = new URLSearchParams({ days: String(days), sort, ...(platform ? { platform } : {}) }).toString()
-  return useQuery({ queryKey: ['analytics', active.id, 'posts', qs], queryFn: () => get<{ sort: string; rows: PostMetricsRow[] }>(`/analytics/posts?${qs}`), placeholderData: (p) => p })
+  const qs = new URLSearchParams({ days: String(days), sort, ...(platform ? { platform } : {}), ...(accountId ? { account_id: accountId } : {}) }).toString()
+  return useQuery({ queryKey: ['analytics', active.id, 'posts', qs], queryFn: () => get<{ sort: string; rows: PostMetricsRow[]; comparison: PostsComparison }>(`/analytics/posts?${qs}`), placeholderData: (p) => p })
 }
 export function useBestTimes() {
   const { active } = useWorkspace()

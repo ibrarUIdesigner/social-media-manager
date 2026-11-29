@@ -531,3 +531,79 @@ def test_facebook_reactions_and_comments_report_permission_when_meta_says_error_
     assert gaps(posts["facebook"])["reactions"] == "permission"
     assert gaps(posts["facebook"])["comments"] == "permission"
     assert fb["shares"] == 0 and fb["views"] == 2000 and fb["reach"] == 1500
+
+
+# ================================================================== per-Page performance
+def _measured_post(wid, acct, n, likes, hours_ago=30):
+    vid = published(wid, "facebook", acct, f"{acct[:4]}_{n}", hours_ago, title=f"Post {n}")
+    with SessionLocal() as db:
+        db.add(
+            PostMetricRaw(
+                workspace_id=wid,
+                post_variant_id=vid,
+                captured_at=datetime.now(UTC),
+                metric_name="likes",
+                value=likes,
+            )
+        )
+        db.commit()
+    return vid
+
+
+def test_posts_can_be_filtered_to_one_page_and_name_their_page_and_link(client):
+    hh, wid = world(client)
+    page_a, page_b = mk_account(wid, "facebook"), mk_account(wid, "facebook")
+    with SessionLocal() as db:
+        from app.models import SocialAccount
+
+        db.get(SocialAccount, page_a).display_name = "Page A"
+        db.get(SocialAccount, page_b).display_name = "Page B"
+        db.commit()
+    _measured_post(wid, page_a, 1, 5)
+    _measured_post(wid, page_a, 2, 7)
+    _measured_post(wid, page_b, 3, 9)
+    everything = client.get("/api/analytics/posts?days=30&sort=engagements", headers=hh).json()
+    assert len(everything["rows"]) == 3
+    only_a = client.get(
+        f"/api/analytics/posts?days=30&sort=engagements&account_id={page_a}", headers=hh
+    ).json()["rows"]
+    assert {r["account_name"] for r in only_a} == {"Page A"} and len(only_a) == 2
+    assert all(r["url"].startswith("https://www.facebook.com/") and r["excerpt"] for r in only_a)
+
+
+def test_a_post_stands_out_only_against_enough_measured_posts_and_never_on_four(client):
+    hh, wid = world(client)
+    page = mk_account(wid, "facebook")
+    for n in range(4):
+        _measured_post(wid, page, n, 10)
+    rows = client.get("/api/analytics/posts?days=30&sort=engagements", headers=hh).json()
+    assert [r["vs_median"] for r in rows["rows"]] == [None] * 4 and not rows["comparison"]["enough"]
+    _measured_post(wid, page, 4, 10)
+    _measured_post(wid, page, 5, 60)
+    data = client.get("/api/analytics/posts?days=30&sort=engagements", headers=hh).json()
+    top = data["rows"][0]
+    assert data["comparison"]["enough"] and data["comparison"]["measured"] == 6
+    assert top["title"] == "Post 5" and top["vs_median"] == 6.0 and top["standout"] is True
+    assert all(r["vs_median"] == 1.0 and not r["standout"] for r in data["rows"][1:])
+
+
+def test_posts_without_the_ranked_metric_are_never_compared(client):
+    hh, wid = world(client)
+    page = mk_account(wid, "facebook")
+    for n in range(6):
+        _measured_post(wid, page, n, 10)
+    published(wid, "facebook", page, "nometrics", 30, title="No metrics")  # nothing synced
+    rows = client.get("/api/analytics/posts?days=30&sort=engagements", headers=hh).json()["rows"]
+    blank = next(r for r in rows if r["title"] == "No metrics")
+    assert blank["vs_median"] is None and blank["rank"] is None and not blank["standout"]
+
+
+def test_post_links_only_where_the_id_allows_one():
+    assert an.post_url("facebook", "123_456") == "https://www.facebook.com/123_456"
+    assert an.post_url("linkedin", "urn:li:share:1").endswith("urn:li:share:1")
+    assert an.post_url("x", "99").endswith("/99")
+    assert (
+        an.post_url("instagram", "igmedia_1") is None
+        and an.post_url("facebook", "manual:abc") is None
+    )
+    assert an.post_url("facebook", "") is None

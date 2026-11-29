@@ -240,6 +240,11 @@ Run read-only against the connected Page. Verified: account check, follower coun
 - Live check: OpenRouter and Groq answered; Mistral key valid but account has no credit (HTTP 402); Cloudflare needs the Account ID before it can be checked; Gemini model list contains models the key cannot call
 - Not built: streaming, per-request model picker in Studio, cross-process cooldown state
 
+### Posts by page on Analytics (2026-11-29)
+- [x] Analytics opens on **Posts by page**: a card per connected Page (posts, views, reach, engagements, top post; totals only add posts where the platform returned the number), a Page filter, ranking by any metric, per-post views/reach/reactions/comments/shares/clicks, link to the post on the platform, details with what is unavailable and why
+- [x] "x typical" marker: a post at least 2x the median of the posts shown for the chosen metric, only once 5 posts have that metric; it describes your own numbers and does not predict virality. `GET /api/analytics/posts` gains `account_id`, `account_name`, `excerpt`, `url`, `vs_median`, `standout` and a `comparison` summary
+- [x] Scheduler jobs also run shortly after startup (fix: metrics never synced when the backend restarted more often than every 3 hours)
+
 ### Delivery report — product audit pass
 **Completed:** items above.
 **Files:** `PRODUCT_AUDIT.md`, `PRODUCT_STRATEGY.md`, `UX_IMPROVEMENT_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `backend/app/services/automation.py`, `backend/tests/test_automation.py`, `frontend/src/features/home/{HomePage,CommandCenter,PerformanceDetails}.tsx`, `frontend/src/features/studio/{DecisionPanel,StudioPage,VariantEditor}.tsx`, `frontend/src/features/approvals/ApprovalsPage.tsx`, `frontend/src/features/automation/{StrategistPage,StrategistTab,AutomationPage}.tsx`, `frontend/src/features/inbox/InboxPage.tsx`, `frontend/src/components/shell/{nav.ts,AppShell.tsx}`, `frontend/src/App.tsx`, `frontend/src/lib/api.ts`, `frontend/vite.config.ts`.

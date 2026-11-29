@@ -62,12 +62,24 @@ def posts(
     days: int = Query(default=30, ge=7, le=180),
     platform: str | None = Query(default=None, pattern="^(linkedin|x|facebook|instagram)$"),
     sort: str = Query(default="engagement_rate_impressions"),
+    account_id: str | None = Query(default=None, max_length=36),
     ws: Workspace = Depends(current_workspace),
     db: Session = Depends(get_db),
 ) -> dict:
     if sort not in svc.RANK_METRICS:
         raise HTTPException(422, f"sort must be one of: {', '.join(svc.RANK_METRICS)}")
-    return {"sort": sort, "rows": svc.post_rows(db, ws, days, platform, sort)}
+    rows = svc.post_rows(db, ws, days, platform, sort, account_id=account_id)
+    compared = [r for r in rows if r["vs_median"] is not None]
+    return {
+        "sort": sort,
+        "rows": rows,
+        "comparison": {
+            "needed": svc.MIN_FOR_COMPARISON,
+            "standout_ratio": svc.STANDOUT_RATIO,
+            "enough": bool(compared),
+            "measured": len([r for r in rows if r["rank"] is not None]),
+        },
+    }
 
 
 @router.get("/best-times")

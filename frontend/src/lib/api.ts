@@ -215,7 +215,10 @@ export interface PostMetricsRow {
   platform_post_id: string; metrics: Record<string, number>; unavailable: Record<string, string>
   derived: { engagements: number | null; engagement_rate_impressions: number | null; engagement_rate_reach: number | null }
   captured_at: string | null; rank: number | null; leads: number | null
+  account_id: string | null; account_name: string; excerpt: string; url: string | null
+  vs_median: number | null; standout: boolean
 }
+export interface PostsComparison { needed: number; standout_ratio: number; enough: boolean; measured: number }
 export interface BestTimes {
   sufficient: boolean; samples: number; min_total: number; min_per_bucket: number; metric: string; caveat: string
   reason: string | null; hours: { label: string; posts: number; avg_engagement_rate: number }[]

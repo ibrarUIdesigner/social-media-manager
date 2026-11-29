@@ -384,7 +384,12 @@ def sync_workspace(
 
 # ================================================================== reading raw data
 def _posts(
-    db: Session, ws: Workspace, days: int, now: datetime, platform: str | None = None
+    db: Session,
+    ws: Workspace,
+    days: int,
+    now: datetime,
+    platform: str | None = None,
+    account_id: str | None = None,
 ) -> list[tuple[PostVariant, ContentItem]]:
     q = (
         select(PostVariant, ContentItem)
@@ -399,6 +404,8 @@ def _posts(
     )
     if platform:
         q = q.where(PostVariant.platform == platform)
+    if account_id:
+        q = q.where(PostVariant.social_account_id == account_id)
     return [
         (v, i)
         for v, i in db.execute(q).all()
@@ -678,6 +685,24 @@ def snapshot_kpis(db: Session, ws: Workspace, now: datetime) -> None:
 
 
 # ================================================================== tables, series, comparison
+MIN_FOR_COMPARISON = 5  # measured posts needed before posts are compared with each other
+STANDOUT_RATIO = 2.0  # at least twice the median of the posts being compared
+
+
+def post_url(platform: str, post_id: str | None) -> str | None:
+    """A link to the post where the platform's id format allows one without another API call."""
+    pid = (post_id or "").strip()
+    if not pid or pid.startswith("manual:"):
+        return None
+    if platform == "facebook":
+        return f"https://www.facebook.com/{pid}"
+    if platform == "x":
+        return f"https://x.com/i/web/status/{pid}"
+    if platform == "linkedin" and pid.startswith("urn:li:"):
+        return f"https://www.linkedin.com/feed/update/{pid}"
+    return None
+
+
 def post_rows(
     db: Session,
     ws: Workspace,
@@ -685,9 +710,14 @@ def post_rows(
     platform: str | None,
     sort: str,
     now: datetime | None = None,
+    account_id: str | None = None,
 ) -> list[dict]:
     now = now or now_utc()
-    posts = _posts(db, ws, days, now, platform)
+    posts = _posts(db, ws, days, now, platform, account_id)
+    accounts = {
+        a.id: (a.display_name or a.handle)
+        for a in db.scalars(select(SocialAccount).where(SocialAccount.workspace_id == ws.id))
+    }
     ids = [v.id for v, _ in posts]
     latest, when = _latest(db, ids)
     gaps = _gaps(db, ids)
@@ -715,6 +745,10 @@ def post_rows(
                 "item_id": item.id,
                 "title": item.title,
                 "platform": v.platform,
+                "account_id": v.social_account_id,
+                "account_name": accounts.get(v.social_account_id or "", ""),
+                "excerpt": " ".join((v.body or "").split())[:180],
+                "url": post_url(v.platform, v.platform_post_id),
                 "published_at": _aware(v.published_at),
                 "platform_post_id": v.platform_post_id,
                 "metrics": m,
@@ -729,6 +763,15 @@ def post_rows(
         return r["derived"].get(sort) if sort in r["derived"] else r["metrics"].get(sort)
 
     rows.sort(key=lambda r: (key(r) is None, -(key(r) or 0)))
+    # How each post compares with the typical post in this same list (an association in your own
+    # numbers, never a prediction). Needs enough measured posts to mean anything.
+    vals = sorted(k for r in rows if (k := key(r)) is not None)
+    median = (vals[len(vals) // 2] + vals[(len(vals) - 1) // 2]) / 2 if vals else None
+    enough = len(vals) >= MIN_FOR_COMPARISON and bool(median)
+    for r in rows:
+        k = key(r)
+        r["vs_median"] = round(k / median, 2) if enough and k is not None else None
+        r["standout"] = bool(r["vs_median"] and r["vs_median"] >= STANDOUT_RATIO)
     rank = 0
     for r in rows:
         if key(r) is not None:
