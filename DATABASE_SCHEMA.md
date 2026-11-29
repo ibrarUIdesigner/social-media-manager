@@ -75,3 +75,10 @@ App-level integration settings entered in the Accounts page: `key` (PK, a Settin
 
 ## social_accounts page profile (migration 0010)
 New columns `audience` (text), `pillars` (JSON list), `focus` (text): what a page or profile is about, written by the owner. Studio uses them for that page's ideas, audience, topic chips and drafts. Empty means the brand profile applies.
+
+
+## Content Planner (migration 0011)
+- `page_snapshots` (one per social account): `about`, `description`, `category`, `posts` (read from the platform), `manual_posts` (pasted), `fetched_at`, `unavailable_reason` (permission | error | unsupported), `detail`.
+- `page_analyses`: `result` (niche, purpose, audience, themes, style, strengths, gaps, opportunities, suggested_pillars, confidence, caveats), `sample` (what it rested on), `model`.
+- `content_plans`: per account; `period` (week | month), `start_date`, `posts_per_week`, `focus`, `status` (active | archived). One active plan per account.
+- `plan_items`: `scheduled_for`, `time_note`, `pillar`, `format`, `title`, `brief`, `caption`, `description`, `rationale`, `flags`, `similar_to`, `status` (suggested | approved | skipped | drafted), `content_item_id` (the Studio draft it became).

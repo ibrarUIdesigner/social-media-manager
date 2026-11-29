@@ -320,3 +320,39 @@ export interface ReportSettings {
   last_error: string; smtp_configured: boolean; recipient: string; send_hour: number
 }
 export interface ReportPreview { subject: string; sections: { title: string; lines: string[]; note: string }[] }
+
+
+// ---------------------------------------------------------------- content planner
+export type PlanFormat = 'text' | 'photo' | 'link' | 'question' | 'list' | 'behind_the_scenes'
+export type PlanItemStatus = 'suggested' | 'approved' | 'skipped' | 'drafted'
+export interface PlannerAccount {
+  id: string; platform: Platform; name: string; handle: string; mode: 'api' | 'fallback'; analysed: boolean
+  plan: { total: number; approved: number; drafted: number; next: string | null } | null
+}
+export interface PageSnapshotInfo {
+  read: boolean; platform_posts: number; pasted_posts: number; about: string; category: string
+  fetched_at: string | null; unavailable_reason: string; detail: string; pasted_preview: string[]
+}
+export interface PageAnalysisInfo {
+  id: string; created_at: string; model: string | null
+  sample: { platform_posts: number; pasted_posts: number; brandpilot_posts: number; posts_used: number; has_about: boolean; has_owner_profile: boolean }
+  niche: string; purpose: string; audience: string; themes: string[]
+  style: { tone: string; typical_length: string; formats: string[]; hooks: string }
+  strengths: string[]; gaps: string[]; opportunities: string[]; suggested_pillars: string[]
+  confidence: 'low' | 'medium' | 'high'; caveats: string[]
+}
+export interface PlanItemInfo {
+  id: string; plan_id: string; account_id: string; position: number; scheduled_for: string; time_note: string
+  pillar: string; format: PlanFormat; title: string; brief: string; caption: string; description: string
+  rationale: string; flags: string[]; similar_to: string; status: PlanItemStatus
+  draft: { item_id: string; status: VariantStatus | null } | null
+}
+export interface ContentPlanInfo {
+  id: string; account_id: string; period: 'week' | 'month'; start_date: string; posts_per_week: number
+  focus: string; created_at: string; items: PlanItemInfo[]
+}
+export interface PlannerPageData {
+  account: { id: string; platform: Platform; name: string; handle: string; mode: 'api' | 'fallback'; audience: string; pillars: string[]; focus: string }
+  snapshot: PageSnapshotInfo; analysis: PageAnalysisInfo | null; plan: ContentPlanInfo | null
+}
+export interface PlannedCalendarEntry { id: string; account_id: string; platform: Platform; account_name: string; title: string; format: PlanFormat; status: PlanItemStatus; when: string }

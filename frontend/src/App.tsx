@@ -18,6 +18,7 @@ import { FactsPage } from './features/facts/FactsPage'
 import { HomePage } from './features/home/HomePage'
 import { InboxPage } from './features/inbox/InboxPage'
 import { LeadsPage } from './features/leads/LeadsPage'
+import { PlannerPage } from './features/planner/PlannerPage'
 import { PlaygroundPage } from './features/playground/PlaygroundPage'
 import { RoadmapPage } from './features/roadmap/RoadmapPage'
 import { ApiError } from './lib/api'
@@ -42,6 +43,7 @@ function Authed() {
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
           <Route path="studio" element={<StudioPage />} />
+          <Route path="planner" element={<PlannerPage />} />
           <Route path="drafts" element={<DraftsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="approvals" element={<ApprovalsPage />} />

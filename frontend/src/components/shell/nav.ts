@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BadgeCheck, CalendarDays, FileText, Home, Image, Inbox, Lightbulb, Map, Palette, PenLine, Plug, Send, ShieldCheck, Sparkles, Users, Zap, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, BadgeCheck, CalendarDays, FileText, Home, Image, Inbox, Lightbulb, ListChecks, Map, Palette, PenLine, Plug, Send, ShieldCheck, Sparkles, Users, Zap, type LucideIcon } from 'lucide-react'
 
 export interface NavItem { group: string; to: string; label: string; icon: LucideIcon; keywords: string }
 
@@ -6,6 +6,7 @@ export const NAV: NavItem[] = [
   { group: 'Today', to: '/', label: 'Command Center', icon: Home, keywords: 'home dashboard today overview what to do next attention' },
   { group: 'Today', to: '/analytics', label: 'Analytics', icon: BarChart3, keywords: 'metrics kpi reach impressions engagement followers performance ranking best time sync' },
   { group: 'Create', to: '/studio', label: 'Content Studio', icon: PenLine, keywords: 'write generate post repurpose linkedin x facebook instagram caption hashtags schedule idea' },
+  { group: 'Create', to: '/planner', label: 'Planner', icon: ListChecks, keywords: 'plan content calendar week month page niche audience strategy ideas schedule' },
   { group: 'Create', to: '/drafts', label: 'Drafts', icon: FileText, keywords: 'content posts review saved' },
   { group: 'Create', to: '/calendar', label: 'Calendar', icon: CalendarDays, keywords: 'schedule month week day reschedule drag plan' },
   { group: 'Create', to: '/media', label: 'Media', icon: Image, keywords: 'images video upload library assets graphics' },

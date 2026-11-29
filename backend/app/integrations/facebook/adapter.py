@@ -6,6 +6,7 @@ from app.integrations.base import (
     InboundMessage,
     InboxFetch,
     MetricsResult,
+    PageContent,
     PublishRequest,
     PublishResult,
     ReplyResult,
@@ -85,6 +86,63 @@ class FacebookAdapter:
 
     def verify(self, account: AccountInfo, token: TokenSet) -> None:
         meta.verify_node(account.external_id, token)
+
+    def fetch_page_content(
+        self, account: AccountInfo, token: TokenSet, limit: int = 30
+    ) -> PageContent:
+        """The Page's About text and its recent posts (Graph `/{page}` and `/{page}/posts`).
+        Reading the feed needs pages_read_engagement, which is requested at connection time.
+        Untested live: field names follow Meta's documentation."""
+        out = PageContent()
+        with http() as c:
+            r = c.get(
+                meta.graph(account.external_id),
+                params={
+                    "fields": "about,description,category,name",
+                    "access_token": token.access_token,
+                },
+            )
+            meta.raise_if_expired(r)
+            if meta.is_permission_denied(r):
+                out.unavailable = "permission"
+                out.detail = (
+                    "Facebook will not share this Page's details. Reconnect and approve page access."
+                )
+                return out
+            info = check(r, "Facebook Page details")
+            out.about = str(info.get("about") or "")
+            out.description = str(info.get("description") or "")
+            out.category = str(info.get("category") or "")
+            r = c.get(
+                meta.graph(f"{account.external_id}/posts"),
+                params={
+                    "fields": "id,message,created_time,permalink_url,status_type",
+                    "limit": min(limit, 50),
+                    "access_token": token.access_token,
+                },
+            )
+            meta.raise_if_expired(r)
+            if meta.is_permission_denied(r):
+                out.unavailable = "permission"
+                out.detail = (
+                    "Facebook will not share this Page's posts. The connection needs the "
+                    "pages_read_engagement permission."
+                )
+                return out
+            for p in check(r, "Facebook Page posts").get("data", []):
+                msg = str(p.get("message") or "").strip()
+                if not msg:
+                    continue  # photos and shares without text carry nothing to learn from
+                out.posts.append(
+                    {
+                        "id": str(p.get("id", "")),
+                        "message": msg[:2000],
+                        "created_time": str(p.get("created_time") or ""),
+                        "link": str(p.get("permalink_url") or ""),
+                        "type": str(p.get("status_type") or ""),
+                    }
+                )
+        return out
 
     def publish(self, account: AccountInfo, token: TokenSet, req: PublishRequest) -> PublishResult:
         """Posts to the Page feed (text) or the Page photos edge (one image with caption)."""

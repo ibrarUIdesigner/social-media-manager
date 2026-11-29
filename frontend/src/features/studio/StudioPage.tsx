@@ -320,7 +320,7 @@ export function StudioPage() {
                 <AnimatePresence mode="wait">
                   {activeTab && (
                     <motion.div key={`${activeTab.id}:${activeTab.body}:${activeTab.cta}:${activeTab.hashtags.join(',')}:${activeTab.media_suggestion}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-                      <VariantEditor v={activeTab} rule={rules.data[activeTab.platform]} profile={profile.data} onNext={goNext} />
+                      <VariantEditor v={activeTab} rule={rules.data[activeTab.platform]} profile={profile.data} onNext={goNext} plannedAt={params.get('when') ?? undefined} />
                     </motion.div>
                   )}
                 </AnimatePresence>

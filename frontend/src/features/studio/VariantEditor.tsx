@@ -100,7 +100,7 @@ function ImagePromptCard({ v, body, cta, tags }: { v: Variant; body: string; cta
 }
 
 /** Editor, visual, checklist, preview and the decision for one platform version. Remounts when the editable text changes on the server. */
-export function VariantEditor({ v, rule, profile, onNext }: { v: Variant; rule: PlatformRule; profile: BrandProfile; onNext?: () => void }) {
+export function VariantEditor({ v, rule, profile, onNext, plannedAt }: { v: Variant; rule: PlatformRule; profile: BrandProfile; onNext?: () => void; plannedAt?: string }) {
   const m = useStudioMutations()
   const accounts = useAccounts()
   const attach = useAttachMedia()
@@ -230,7 +230,7 @@ export function VariantEditor({ v, rule, profile, onNext }: { v: Variant; rule: 
             ) : !accounts.data ? (
               <p className="text-small text-ink-muted">Loading accounts...</p>
             ) : (
-              <DecisionPanel v={v} accounts={accounts.data} className="space-y-3" onScheduled={onNext} />
+              <DecisionPanel v={v} accounts={accounts.data} className="space-y-3" onScheduled={onNext} plannedAt={plannedAt} />
             )}
           </Card>
 

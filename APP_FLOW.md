@@ -20,6 +20,9 @@ User clicks Connect → backend creates `state` (and PKCE) → redirect to platf
 5. User edits, attaches media, and sets importance (routine or important). Anything containing claims, pricing, announcements, or lead replies is forced to important.
 6. Save as draft, or approve and schedule in the Studio itself (Approvals remains the queue for everything else). Other pages launch the Studio with a pre-filled brief (plan gaps, strategist recommendations, top posts, public audience questions).
 
+## 3b. Content Planner
+1. Planner > pick a connected Page. 2. Read the Page (Facebook: About text and recent posts, read-only) and/or paste posts. 3. Analyse: niche, audience, purpose, themes, voice, gaps; optionally copy it into the Page profile. 4. Choose week or four weeks, posts per week, start date, focus; the server assigns dates and the AI fills each slot, avoiding what the Page already posted. 5. Review: edit, regenerate, approve or skip each idea. 6. Create drafts for approved ideas (one AI call each, normal claim check); open each in Studio to approve and schedule. Planned ideas show on the Calendar until they become drafts. See CONTENT_PLANNER.md.
+
 ## 4. Repurposing
 Paste or select a source (long post, article, notes, past top post) → choose target platforms → AI produces adapted variants (LinkedIn long-form, X short or thread, Instagram caption plus media suggestion, Facebook conversational) → same review path as above.
 

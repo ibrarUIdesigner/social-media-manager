@@ -6,9 +6,9 @@ import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Field'
 import { Modal, ModalActions } from '../../components/ui/Modal'
 import { useToast } from '../../components/ui/Toast'
-import { ApiError, type CalendarEntry, type ReviewEntry } from '../../lib/api'
+import { ApiError, type CalendarEntry, type PlannedCalendarEntry, type ReviewEntry } from '../../lib/api'
 import { cn } from '../../lib/cn'
-import { useAccounts, useCalendar, useReviewQueue, useWorkflow } from '../../lib/queries'
+import { useAccounts, useCalendar, usePlannedCalendar, useReviewQueue, useWorkflow } from '../../lib/queries'
 import { ALL_PLATFORMS, PLATFORM_DOT, PLATFORM_LABEL, StatusBadge } from '../studio/badges'
 import { addDays, moveTo, rangeFor, sameDay, shift, startOfDay, title, toLocalInput, type View } from './dates'
 
@@ -32,6 +32,8 @@ export function CalendarPage() {
   const { start, end, days } = useMemo(() => rangeFor(view, anchor), [view, anchor])
   const cal = useCalendar(start.toISOString(), end.toISOString(), platform)
   const entries = cal.data ?? []
+  const plannedQ = usePlannedCalendar(start.toISOString(), end.toISOString())
+  const planned = (plannedQ.data ?? []).filter((p) => !platform || p.platform === platform)
   const today = new Date()
   const fail = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong')
 
@@ -69,6 +71,16 @@ export function CalendarPage() {
     </button>
   )
   const forDay = (d: Date) => entries.filter((e) => e.when && sameDay(new Date(e.when), d))
+  // Ideas from the Content Planner that have not become drafts yet: visible so gaps show, but not draggable.
+  const plannedFor = (d: Date) => planned.filter((p) => sameDay(new Date(p.when), d))
+  const plannedChip = (p: PlannedCalendarEntry) => (
+    <Link key={p.id} to={`/planner?account=${p.account_id}`} title={`Planned idea for ${p.account_name}: ${p.title}${p.status === 'approved' ? ' (approved, not drafted)' : ' (suggested)'}`}
+      className="flex w-full items-center gap-1.5 truncate rounded-md border border-dashed border-line-strong/60 bg-surface-sunken/50 px-1.5 py-1 text-left text-[11px] text-ink-muted transition-colors hover:border-brand/50 hover:text-ink">
+      <span className="size-1.5 shrink-0 rounded-full" style={{ background: PLATFORM_DOT[p.platform] }} aria-hidden />
+      <span className="shrink-0">{time(p.when)}</span>
+      <span className="truncate">{p.title}</span>
+    </Link>
+  )
 
   return (
     <>
@@ -116,6 +128,7 @@ export function CalendarPage() {
                     <button onClick={() => { setAnchor(d); setView('day') }} aria-label={`Open ${d.toDateString()}`}
                       className={cn('tabular grid size-6 place-items-center rounded-full text-caption hover:bg-surface-sunken', sameDay(d, today) && 'bg-brand font-semibold text-brand-on hover:bg-brand')}>{d.getDate()}</button>
                     {forDay(d).slice(0, 3).map(chip)}
+                    {plannedFor(d).slice(0, 2).map(plannedChip)}
                     {forDay(d).length > 3 && <p className="px-1 text-xs text-muted">+{forDay(d).length - 3} more</p>}
                   </div>
                 ))}
@@ -128,6 +141,7 @@ export function CalendarPage() {
                 <div key={d.toISOString()} {...allow} onDrop={(ev) => onDrop(ev, d)} className="min-h-96 space-y-1 border-r border-border p-1.5 last:border-r-0">
                   <p className={cn('mb-2 text-center text-xs', sameDay(d, today) ? 'font-semibold text-accent' : 'text-muted')}>{d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</p>
                   {forDay(d).map(chip)}
+                  {plannedFor(d).map(plannedChip)}
                 </div>
               ))}
             </div>
@@ -136,10 +150,11 @@ export function CalendarPage() {
             <div>
               {HOURS.map((h) => {
                 const inHour = forDay(days[0]).filter((e) => e.when && new Date(e.when).getHours() === h)
+                const plannedHour = plannedFor(days[0]).filter((e) => new Date(e.when).getHours() === h)
                 return (
                   <div key={h} {...allow} onDrop={(ev) => onDrop(ev, days[0], h)} className="flex min-h-10 border-b border-border">
                     <span className="w-14 shrink-0 border-r border-border px-2 py-1 text-xs text-muted">{String(h).padStart(2, '0')}:00</span>
-                    <div className="flex-1 space-y-1 p-1">{inHour.map(chip)}</div>
+                    <div className="flex-1 space-y-1 p-1">{inHour.map(chip)}{plannedHour.map(plannedChip)}</div>
                   </div>
                 )
               })}
@@ -160,7 +175,7 @@ export function CalendarPage() {
             ))}
           </Card>
           <ul className="mt-4 space-y-1.5 text-caption text-ink-muted" aria-label="Colour key">
-            {[['Draft', 'var(--ink-muted)'], ['Needs review', 'var(--warning)'], ['Approved or scheduled', 'var(--brand)'], ['Published', 'var(--success)'], ['Failed', 'var(--danger)']].map(([l, c]) => (
+            {[['Draft', 'var(--ink-muted)'], ['Needs review', 'var(--warning)'], ['Approved or scheduled', 'var(--brand)'], ['Published', 'var(--success)'], ['Failed', 'var(--danger)'], ['Planned idea (no draft yet)', 'var(--line-strong)']].map(([l, c]) => (
               <li key={l} className="flex items-center gap-2"><span className="h-3.5 w-[3px] rounded-full" style={{ background: c }} aria-hidden />{l}</li>
             ))}
           </ul>

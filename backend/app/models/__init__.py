@@ -571,3 +571,74 @@ class ReportSetting(Base, Timestamps):
     include_strategy: Mapped[bool] = mapped_column(Boolean, default=True)
     last_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     last_error: Mapped[str] = mapped_column(Text, default="")
+
+
+class PageSnapshot(Base, Timestamps):
+    """What we could read from a connected Page or profile, or what the owner pasted in."""
+
+    __tablename__ = "page_snapshots"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    social_account_id: Mapped[str] = mapped_column(ForeignKey("social_accounts.id"), unique=True)
+    fetched_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    about: Mapped[str] = mapped_column(Text, default="")
+    description: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(String(160), default="")
+    posts: Mapped[list] = mapped_column(JSON, default=list)  # from the platform API
+    manual_posts: Mapped[list] = mapped_column(JSON, default=list)  # pasted by the owner
+    unavailable_reason: Mapped[str] = mapped_column(String(24), default="")
+    detail: Mapped[str] = mapped_column(Text, default="")
+
+
+class PageAnalysis(Base, Timestamps):
+    __tablename__ = "page_analyses"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    social_account_id: Mapped[str] = mapped_column(ForeignKey("social_accounts.id"), index=True)
+    result: Mapped[dict] = mapped_column(JSON, default=dict)
+    sample: Mapped[dict] = mapped_column(JSON, default=dict)  # what the analysis rested on
+    model: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+
+class ContentPlan(Base, Timestamps):
+    __tablename__ = "content_plans"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    social_account_id: Mapped[str] = mapped_column(ForeignKey("social_accounts.id"), index=True)
+    analysis_id: Mapped[str | None] = mapped_column(ForeignKey("page_analyses.id"), nullable=True)
+    period: Mapped[str] = mapped_column(String(8), default="week")  # week | month
+    start_date: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD, workspace timezone
+    posts_per_week: Mapped[int] = mapped_column(Integer, default=4)
+    focus: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(10), default="active")  # active | archived
+    model: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    items: Mapped[list["PlanItem"]] = relationship(
+        back_populates="plan", cascade="all, delete-orphan", order_by="PlanItem.position"
+    )
+
+
+class PlanItem(Base, Timestamps):
+    __tablename__ = "plan_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("content_plans.id"), index=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    social_account_id: Mapped[str] = mapped_column(ForeignKey("social_accounts.id"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    scheduled_for: Mapped[datetime] = mapped_column(UTCDateTime())
+    time_note: Mapped[str] = mapped_column(String(160), default="")  # why this time
+    pillar: Mapped[str] = mapped_column(String(120), default="")
+    format: Mapped[str] = mapped_column(String(24), default="text")
+    title: Mapped[str] = mapped_column(String(200), default="")
+    brief: Mapped[str] = mapped_column(Text, default="")  # the angle
+    caption: Mapped[str] = mapped_column(Text, default="")  # suggested opening or caption
+    description: Mapped[str] = mapped_column(Text, default="")
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    flags: Mapped[list] = mapped_column(JSON, default=list)
+    similar_to: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(
+        String(12), default="suggested"
+    )  # suggested|approved|skipped|drafted
+    content_item_id: Mapped[str | None] = mapped_column(
+        ForeignKey("content_items.id"), nullable=True
+    )
+    plan: Mapped["ContentPlan"] = relationship(back_populates="items")

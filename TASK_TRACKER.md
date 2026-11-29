@@ -225,6 +225,13 @@ Run read-only against the connected Page. Verified: account check, follower coun
 - [x] Per-page profile (audience, topics, what the page is about) on `social_accounts` (migration 0010), `PUT /api/accounts/{id}/profile`; Studio ideas, audience, topic chips and drafts follow the selected page; ideas cached per page; regeneration keeps the page context
 - Not done: pulling a page's About/category from the Graph API (unverified live), per-page brand voice beyond the owner's own text
 
+### Content Planner (2026-11-29) — see CONTENT_PLANNER.md
+- [x] Per-Page planner: read the Page (Facebook About and recent posts via the Graph API, read-only) or paste posts; AI analysis (niche, audience, purpose, themes, voice, gaps, opportunities, pillars) with a confidence cap on thin samples; "use as page profile" feeds Studio; week or four-week plan with server-assigned dates, per-slot ideas (pillar, format, title, angle, caption, description, rationale), duplicate warnings against existing posts, deterministic claim/promo flags; edit, regenerate, approve, skip; approved ideas become Studio drafts through the normal generator (one AI call each) for the chosen Page
+- [x] Integrations: Planner nav item; Calendar shows planned ideas as dashed entries; Command Center nudges Pages with nothing planned in 7 days; Studio opens a created draft with the planned time as a quick pick; migration 0011; 20 new backend tests
+- Not verified live: reading a real Page's About and posts (Graph fields follow Meta's docs; needs `pages_read_engagement`), and AI analysis/plan quality with a real model
+- Not built: Instagram/LinkedIn feed reading, video and carousel formats, scheduling straight from the planner (drafts still go through Studio approval and scheduling), recurring plan templates
+- Known: planned times use the workspace time zone while the UI shows your browser's time zone
+
 ### Delivery report — product audit pass
 **Completed:** items above.
 **Files:** `PRODUCT_AUDIT.md`, `PRODUCT_STRATEGY.md`, `UX_IMPROVEMENT_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `backend/app/services/automation.py`, `backend/tests/test_automation.py`, `frontend/src/features/home/{HomePage,CommandCenter,PerformanceDetails}.tsx`, `frontend/src/features/studio/{DecisionPanel,StudioPage,VariantEditor}.tsx`, `frontend/src/features/approvals/ApprovalsPage.tsx`, `frontend/src/features/automation/{StrategistPage,StrategistTab,AutomationPage}.tsx`, `frontend/src/features/inbox/InboxPage.tsx`, `frontend/src/components/shell/{nav.ts,AppShell.tsx}`, `frontend/src/App.tsx`, `frontend/src/lib/api.ts`, `frontend/vite.config.ts`.

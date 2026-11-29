@@ -35,8 +35,8 @@ const DEFAULT_WRAP = '-mx-5 -mb-5 mt-5 space-y-3 border-t border-line bg-surface
  * publish now, or hand off for manual posting. Used by Approvals and by the Studio so the same
  * rules apply in both places.
  */
-export function DecisionPanel({ v, accounts, className, onScheduled }: {
-  v: Variant; accounts: SocialAccount[]; className?: string; onScheduled?: () => void
+export function DecisionPanel({ v, accounts, className, onScheduled, plannedAt }: {
+  v: Variant; accounts: SocialAccount[]; className?: string; onScheduled?: () => void; plannedAt?: string
 }) {
   const w = useWorkflow()
   const toast = useToast()
@@ -110,7 +110,7 @@ export function DecisionPanel({ v, accounts, className, onScheduled }: {
               </div>
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick times">
                 <span className="text-caption text-ink-muted">Quick pick</span>
-                {quickPicks().map((q) => (
+                {[...(plannedAt && new Date(plannedAt).getTime() > Date.now() ? [{ label: `Planned: ${new Date(plannedAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`, value: toLocalInput(new Date(plannedAt)) }] : []), ...quickPicks()].map((q) => (
                   <button key={q.label} type="button" onClick={() => setWhen(q.value)}
                     className={cn('rounded-full border px-2.5 py-1 text-caption transition-colors', when === q.value ? 'border-brand/50 bg-brand-soft text-brand-ink' : 'border-line text-ink-muted hover:text-ink')}>
                     {q.label}

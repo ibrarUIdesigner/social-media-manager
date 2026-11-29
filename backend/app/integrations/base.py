@@ -94,6 +94,19 @@ class InboundMessage:
 
 
 @dataclass
+class PageContent:
+    """A Page's own description and recent posts, as the platform returns them. `unavailable`
+    is set (permission | error) when the platform refuses; nothing is then guessed."""
+
+    about: str = ""
+    description: str = ""
+    category: str = ""
+    posts: list[dict] = field(default_factory=list)  # {id, message, created_time, link, type}
+    unavailable: str = ""
+    detail: str = ""
+
+
+@dataclass
 class InboxFetch:
     """`unavailable` is set (with a reason such as permission or tier) when the platform will
     not let us read engagement; items is then empty and nothing is guessed."""

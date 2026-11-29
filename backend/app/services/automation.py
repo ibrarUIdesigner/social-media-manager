@@ -22,8 +22,10 @@ from app.models import (
     AuditLog,
     BrandProfile,
     ContentItem,
+    ContentPlan,
     InboxItem,
     Lead,
+    PlanItem,
     PostVariant,
     SocialAccount,
     User,
@@ -557,6 +559,33 @@ def build_create_next(db: Session, ws: Workspace, now: datetime | None = None) -
                     "published or scheduled this week",
                     "detail": "Goal from your PRD: at least 4 a week per active platform.",
                     "link": f"/studio?platform={a.platform}",
+                    "priority": "normal",
+                }
+            )
+
+    # Pages with nothing planned for the coming week point at the Content Planner.
+    planned_accounts = {
+        aid
+        for (aid,) in db.execute(
+            select(PlanItem.social_account_id)
+            .join(ContentPlan, ContentPlan.id == PlanItem.plan_id)
+            .where(
+                PlanItem.workspace_id == ws.id,
+                ContentPlan.status == "active",
+                PlanItem.status != "skipped",
+                PlanItem.scheduled_for >= now,
+                PlanItem.scheduled_for <= week_ahead,
+            )
+        )
+    }
+    for a in accounts[:6]:
+        if a.id not in planned_accounts and len([o for o in out if o["kind"] == "no_plan"]) < 3:
+            out.append(
+                {
+                    "kind": "no_plan",
+                    "title": f"{a.display_name or a.handle}: nothing planned for the next 7 days",
+                    "detail": "Plan this Page's posts in the Content Planner.",
+                    "link": f"/planner?account={a.id}",
                     "priority": "normal",
                 }
             )

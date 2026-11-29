@@ -7,7 +7,7 @@ import {
   type AnalyticsOverview, type PostMetricsRow, type BestTimes, type SyncSummary,
   type InboxItem, type InboxDetail, type InboxSummary, type InboxSyncResult, type InboxStatus, type InboxIntent, type Reply,
   type AppNotification, type AutoStatus, type DailyPlan, type NotificationList, type ReportPreview, type ReportSettings, type StrategyReport,
-  type IdeasResult, type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
+  type IdeasResult, type PlannerAccount, type PlannerPageData, type PlanItemInfo, type ContentPlanInfo, type PageSnapshotInfo, type PageAnalysisInfo, type PlannedCalendarEntry, type PlanFormat, type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
 } from './api'
 import { useWorkspace } from './session'
 
@@ -452,5 +452,48 @@ export function useReportActions() {
   return {
     save: useMutation({ mutationFn: (b: { enabled?: boolean; weekday?: number; include_strategy?: boolean }) => put<ReportSettings>('/reports/settings', b), onSuccess: done }),
     sendNow: useMutation({ mutationFn: () => post<{ sent_to: string }>('/reports/send-now'), onSettled: done }),
+  }
+}
+
+
+// ---------------------------------------------------------------- content planner
+export function usePlannerOverview() {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['planner-overview', active.id], queryFn: () => get<{ accounts: PlannerAccount[] }>('/planner') })
+}
+export function usePlannerPage(id: string | null) {
+  const { active } = useWorkspace()
+  return useQuery({ queryKey: ['planner', active.id, id], queryFn: () => get<PlannerPageData>(`/planner/${id}`), enabled: !!id })
+}
+export function usePlannedCalendar(start: string, end: string) {
+  const { active } = useWorkspace()
+  const qs = new URLSearchParams({ start, end }).toString()
+  return useQuery({ queryKey: ['planner-cal', active.id, qs], queryFn: () => get<PlannedCalendarEntry[]>(`/planner/calendar/range?${qs}`), placeholderData: (p) => p })
+}
+export function usePlannerMutations(accountId: string) {
+  const { active } = useWorkspace()
+  const qc = useQueryClient()
+  const refresh = () => {
+    for (const k of ['planner', 'planner-overview', 'planner-cal', 'plan', 'content', 'review-queue', 'accounts', 'usage'])
+      void qc.invalidateQueries({ queryKey: [k, active.id] })
+  }
+  return {
+    read: useMutation({ mutationFn: () => post<PageSnapshotInfo>(`/planner/${accountId}/read`), onSuccess: refresh }),
+    paste: useMutation({ mutationFn: (text: string) => post<PageSnapshotInfo>(`/planner/${accountId}/manual-posts`, { text }), onSuccess: refresh }),
+    analyse: useMutation({ mutationFn: () => post<PageAnalysisInfo>(`/planner/${accountId}/analyse`), onSettled: refresh }),
+    apply: useMutation({ mutationFn: () => post<{ audience: string; pillars: string[]; focus: string }>(`/planner/${accountId}/apply-profile`), onSuccess: refresh }),
+    createPlan: useMutation({
+      mutationFn: (b: { period: 'week' | 'month'; start: string; posts_per_week: number; focus: string }) => post<ContentPlanInfo>(`/planner/${accountId}/plans`, b),
+      onSettled: refresh,
+    }),
+    deletePlan: useMutation({ mutationFn: (id: string) => del(`/planner/plans/${id}`), onSuccess: refresh }),
+    patchItem: useMutation({
+      mutationFn: (v: { id: string; fields: Partial<{ title: string; brief: string; caption: string; description: string; pillar: string; format: PlanFormat; scheduled_for: string }> }) =>
+        patch<PlanItemInfo>(`/planner/items/${v.id}`, v.fields),
+      onSuccess: refresh,
+    }),
+    regenerate: useMutation({ mutationFn: (v: { id: string; instruction: string }) => post<PlanItemInfo>(`/planner/items/${v.id}/regenerate`, { instruction: v.instruction }), onSettled: refresh }),
+    setStatus: useMutation({ mutationFn: (v: { id: string; status: 'suggested' | 'approved' | 'skipped' }) => post<PlanItemInfo>(`/planner/items/${v.id}/status/${v.status}`), onSuccess: refresh }),
+    draft: useMutation({ mutationFn: (id: string) => post<PlanItemInfo>(`/planner/items/${id}/draft`), onSettled: refresh }),
   }
 }
