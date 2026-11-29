@@ -524,3 +524,12 @@ def test_ideas_and_drafts_use_the_selected_pages_profile(client, ai):
     gen(client, hh, platforms=["facebook"], accounts={"facebook": page_b})
     drafted = ai.calls[-1][1]
     assert "audience: Local shop owners" in drafted and "topics: Tips" in drafted
+
+
+def test_generation_prompt_carries_the_reach_playbook_without_trend_claims(client, ai):
+    hh = setup(client)
+    ai.reply = reply(variant("linkedin", "Queues hide failures."))
+    assert gen(client, hh, platforms=["linkedin"]).status_code == 201
+    prompt = ai.calls[-1][1]
+    assert "REACH PLAYBOOK" in prompt and "Hook:" in prompt and "Keywords:" in prompt
+    assert "never claim a tag is" in prompt and "engagement bait" in prompt

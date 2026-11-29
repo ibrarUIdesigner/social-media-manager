@@ -11,7 +11,7 @@ from app.ai.context import build_system_prompt
 from app.ai.platforms import RULES
 from app.models import VerifiedFact
 
-PROMPT_VERSION = "studio-v1"
+PROMPT_VERSION = "studio-v2"
 
 
 class GenerationError(Exception):
@@ -100,6 +100,28 @@ Target audience: {audience or "(use the brand audience)"}
 
 Platforms and rules (each version must differ in structure, length and tone):
 {rules}
+
+REACH PLAYBOOK (apply to every version, in the platform's own style):
+- Hook: the first line decides reach. Make it specific and curiosity-driven: a sharp claim, a
+  counter-intuitive point, a concrete number that comes from the TOPIC or a fact reference, or a
+  relatable problem. Never open with a greeting, "In today's world", or a vague teaser. On
+  LinkedIn and Facebook show only the first ~2 lines before "see more": the hook must stand alone.
+- Structure for shares and saves: short lines and white space, one idea per post, a clear
+  takeaway the reader would want to save or forward (a framework, checklist, mistake list or
+  rule of thumb), and a payoff in the last line.
+- Keywords: work 2 to 4 phrases the target audience actually searches for (the role, problem and
+  tool terms from the topic and brand profile) into the first lines and the body naturally, so the
+  post is found through platform search. No keyword stuffing.
+- Hashtags: pick a mix inside the platform's limit: 1 broad topic tag, 1 to 3 specific niche tags
+  where the target audience actually gathers, and at most 1 branded or recurring tag. Relevant to
+  this exact post, no banned or spammy tags, no repeats of the same word in different casing.
+  You have no live trend data: use evergreen, topic-relevant tags and never claim a tag is
+  trending today.
+- Ending: invite a real reply with one specific question or a choice ("A or B?"), not "Thoughts?".
+  Never ask people to like, share or tag friends, never use engagement bait, clickbait that the
+  post does not deliver on, or misleading claims.
+- Every platform version must feel native and differ in hook, length and structure. Do not paste
+  one text everywhere.
 
 Return ONLY a JSON object, no prose, in this shape:
 {{"title": "short internal title",
