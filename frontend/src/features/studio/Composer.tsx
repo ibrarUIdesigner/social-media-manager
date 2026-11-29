@@ -7,6 +7,24 @@ import type { BrandProfile, Platform, PlatformRule, PostIdea, SocialAccount } fr
 import { cn } from '../../lib/cn'
 import { IdeaPills, type useDefaultIdeas } from './IdeaPills'
 import { PLATFORM_DOT, PLATFORM_LABEL } from './badges'
+import { useAiConfig } from '../../lib/queries'
+import type { AiRouteInfo } from '../../lib/api'
+
+/** The model that will answer, from the route the owner configured (never guessed). */
+function ModelNote({ task }: { task: string }) {
+  const cfg = useAiConfig()
+  const route: AiRouteInfo | undefined = cfg.data?.routes.find((r) => r.task === task) ?? cfg.data?.routes.find((r) => r.task === 'default')
+  const chain = route?.effective.chain ?? []
+  const first = chain.find((c) => c.role === 'primary')
+  const fb = chain.filter((c) => c.role === 'fallback').length
+  if (!cfg.data) return null
+  return (
+    <p className="basis-full text-caption text-ink-muted">
+      {first ? <>Written by <span className="font-medium text-ink">{first.model}</span> via {first.provider}{fb ? ` · ${fb} fallback${fb > 1 ? 's' : ''}` : ''}</> : <>No AI model is ready. <Link to="/ai" className="font-medium text-brand-ink hover:underline">Set one up</Link></>}
+    </p>
+  )
+}
+
 
 const TONES = ['Practical', 'Story-led', 'Contrarian', 'Beginner-friendly', 'Ends with a question']
 const chip = (on: boolean) => cn(
@@ -206,6 +224,7 @@ export function Composer(p: ComposerProps) {
         <Button type="submit" loading={p.busy} disabled={!briefOk || p.platforms.length === 0} icon={<Sparkles className="size-4" />}>
           {p.busy ? 'Writing drafts...' : `Generate ${p.platforms.length || ''} ${p.platforms.length === 1 ? 'draft' : 'drafts'}`.replace('  ', ' ')}
         </Button>
+        <ModelNote task={p.mode === 'repurpose' ? 'adapt' : 'content'} />
       </footer>
     </form>
   )

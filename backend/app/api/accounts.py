@@ -133,6 +133,8 @@ def save_profile(
     a = _owned(db, ws, account_id)
     a.audience = body.audience.strip()
     a.focus = body.focus.strip()
+    a.visual_style = body.visual_style.strip()
+    a.brand_colors = list(body.brand_colors)
     seen: list[str] = []
     for p in body.pillars:
         p = p.strip()[:120]

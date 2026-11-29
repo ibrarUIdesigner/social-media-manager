@@ -1,6 +1,7 @@
+import re
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ORM(BaseModel):
@@ -47,6 +48,22 @@ class WorkspaceOut(ORM):
     timezone: str
 
 
+_HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+
+
+def clean_colors(v: list[str]) -> list[str]:
+    """Hex colours only (for example #0F766E), normalised to upper case, no duplicates."""
+    out: list[str] = []
+    for c in v:
+        c = c.strip()
+        if not _HEX.match(c):
+            raise ValueError(f"{c!r} is not a hex colour such as #0F766E")
+        c = c.upper()
+        if c not in out:
+            out.append(c)
+    return out
+
+
 class BrandProfileIn(BaseModel):
     display_name: str = Field(max_length=120)
     headline: str = Field(max_length=500)
@@ -58,7 +75,14 @@ class BrandProfileIn(BaseModel):
     ctas: list[str] = Field(max_length=20)
     banned_topics: list[str] = Field(max_length=50)
     links: list[str] = Field(max_length=20)
+    visual_style: str = Field(default="", max_length=2000)
+    brand_colors: list[str] = Field(default_factory=list, max_length=8)
     confirm: bool = False
+
+    @field_validator("brand_colors")
+    @classmethod
+    def _colors(cls, v: list[str]) -> list[str]:
+        return clean_colors(v)
 
 
 class BrandProfileOut(ORM):
@@ -72,6 +96,8 @@ class BrandProfileOut(ORM):
     ctas: list[str]
     banned_topics: list[str]
     links: list[str]
+    visual_style: str = ""
+    brand_colors: list[str] = []
     is_confirmed: bool
     updated_at: datetime
 
@@ -142,12 +168,21 @@ class SocialAccountOut(ORM):
     audience: str = ""
     pillars: list[str] = []
     focus: str = ""
+    visual_style: str = ""
+    brand_colors: list[str] = []
 
 
 class PageProfileIn(BaseModel):
     audience: str = Field(default="", max_length=1000)
     pillars: list[str] = Field(default_factory=list, max_length=12)
     focus: str = Field(default="", max_length=1000)
+    visual_style: str = Field(default="", max_length=2000)
+    brand_colors: list[str] = Field(default_factory=list, max_length=8)
+
+    @field_validator("brand_colors")
+    @classmethod
+    def _colors(cls, v: list[str]) -> list[str]:
+        return clean_colors(v)
 
 
 class ConnectOut(BaseModel):

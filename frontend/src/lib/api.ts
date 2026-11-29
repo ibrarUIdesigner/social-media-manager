@@ -89,6 +89,7 @@ export interface Workspace { id: string; type: 'personal' | 'agency'; name: stri
 export interface BrandProfile {
   display_name: string; headline: string; bio: string; tone: string; audience: string
   services: string[]; pillars: string[]; ctas: string[]; banned_topics: string[]; links: string[]
+  visual_style: string; brand_colors: string[]
   is_confirmed: boolean; updated_at: string
 }
 export interface Fact { id: string; statement: string; source_note: string; verified_at: string; is_active: boolean }
@@ -102,7 +103,10 @@ export interface SocialAccount {
   status: AccountStatus; status_detail: string; capabilities: Record<string, unknown>
   connected_at: string | null; last_checked_at: string | null
   audience: string; pillars: string[]; focus: string
+  visual_style: string; brand_colors: string[]
 }
+export interface ImageModelOption { provider: string; model_id: string; label: string }
+export interface ImageModels { models: ImageModelOption[]; unsupported: string[]; note: string }
 export interface PlatformInfo { platform: Platform; label: string; configured: boolean; env_vars: string[] }
 export interface PlatformsResponse { platforms: PlatformInfo[]; encryption_ready: boolean }
 

@@ -130,3 +130,22 @@ def test_parse_keeps_inner_quotes_but_strips_a_wrapping_pair():
     kept = parse_image_prompt('Headline "Ship first" in bold white on slate, 16:9 aspect ratio')
     assert '"Ship first"' in kept
     assert not parse_image_prompt('"A calm desk scene with soft light, 4:5 ratio"').startswith('"')
+
+
+def test_prompt_carries_brand_colours_style_and_hierarchy(client, ai):
+    hh = setup(client)
+    ai.reply = reply(variant("linkedin", "Queues hide failures."))
+    v = gen(client, hh, platforms=["linkedin"]).json()["variants"][0]
+    prof = client.get("/api/brand-profile", headers=hh)
+    body = prof.json() if prof.status_code == 200 else {}
+    body = {k: body[k] for k in body if k not in ("is_confirmed", "updated_at", "id", "workspace_id")}
+    body.update(brand_colors=["#0f766e", "#F5F0E6"], visual_style="Flat vector, generous whitespace")
+    body.setdefault("links", [])
+    assert client.put("/api/brand-profile", json=body, headers=hh).status_code == 200
+    ai.reply = "A flat vector queue diagram in #0F766E on #F5F0E6, headline top-left, 4:5"
+    r = client.post(f"/api/variants/{v['id']}/image-prompt", json={"instruction": ""}, headers=hh)
+    assert r.status_code == 200
+    sent = ai.calls[-1][1]
+    assert "#0F766E" in sent and "#F5F0E6" in sent
+    assert "Flat vector, generous whitespace" in sent
+    assert "4.5:1" in sent and "Queues hide failures." in sent

@@ -4,7 +4,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai import get_ai_provider
-from app.ai.base import AIUnavailable
+from app.ai import images as image_ai
+from app.ai import router as rt
+from app.ai.base import AIAuthError, AIRateLimited, AIUnavailable
 from app.ai.generation import GenerationError
 from app.ai.ideas import PROMPT_VERSION as IDEAS_VERSION
 from app.ai.ideas import build_prompts as idea_prompts
@@ -33,6 +35,7 @@ from app.schemas.studio import (
     VariantOut,
     VariantPatch,
 )
+from app.services import images as images_svc
 from app.services import studio
 from app.services.studio import record_usage
 from app.services.workspaces import audit
@@ -321,3 +324,75 @@ def usage(ws: Workspace = Depends(current_workspace), db: Session = Depends(get_
             for r in rows
         ],
     )
+
+
+class ImageModelOut(BaseModel):
+    provider: str
+    model_id: str
+    label: str
+
+
+class ImageModelsOut(BaseModel):
+    models: list[ImageModelOut]
+    unsupported: list[str]
+    note: str
+
+
+class GenerateImageIn(BaseModel):
+    provider: str
+    model_id: str = Field(min_length=1, max_length=160)
+    prompt: str | None = Field(default=None, max_length=2500)
+    aspect: str = Field(default="1:1", pattern="^(1:1|4:5|16:9|9:16)$")
+
+
+@router.get("/image-models", response_model=ImageModelsOut)
+def image_models(_: User = Depends(current_user)):
+    """Image models behind keys that are configured. Listed from documentation, not a live check."""
+    out = [
+        ImageModelOut(provider=p, model_id=m, label=label)
+        for p in image_ai.SUPPORTED
+        if rt.configured(p)
+        for m, label in image_ai.SUGGESTED[p]
+    ]
+    return ImageModelsOut(
+        models=out,
+        unsupported=[p for p in ("edenai", "mistral", "groq") if rt.configured(p)],
+        note="Not tested live: availability, quota and credit depend on your provider account.",
+    )
+
+
+@router.post("/variants/{variant_id}/generate-image", response_model=VariantOut)
+def generate_image(
+    variant_id: str,
+    body: GenerateImageIn,
+    ws: Workspace = Depends(current_workspace),
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Render the post image prompt with the chosen model and attach it to this version."""
+    v = _variant(db, ws, variant_id)
+    prompt = (body.prompt or "").strip() or str(
+        (v.ai_metadata or {}).get("image_prompt", "")
+    ).strip()
+    if len(prompt) < 20:
+        raise HTTPException(422, "Write an image prompt first, then generate the image from it.")
+    try:
+        images_svc.generate_and_attach(
+            db,
+            user,
+            ws,
+            v,
+            provider=body.provider,
+            model=body.model_id,
+            prompt=prompt,
+            aspect=body.aspect,
+        )
+    except images_svc.ImageError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except AIAuthError as exc:
+        raise HTTPException(402, f"{exc}") from exc
+    except AIRateLimited as exc:
+        raise HTTPException(429, str(exc)) from exc
+    except AIUnavailable as exc:
+        raise HTTPException(502, str(exc)) from exc
+    return variant_out(db, v)

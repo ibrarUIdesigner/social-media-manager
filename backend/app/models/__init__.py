@@ -102,6 +102,9 @@ class BrandProfile(Base, Timestamps):
     ctas: Mapped[list] = mapped_column(JSON, default=list)
     banned_topics: Mapped[list] = mapped_column(JSON, default=list)
     links: Mapped[list] = mapped_column(JSON, default=list)
+    # How the brand looks, used to brief image generation: colours as hex values and free text.
+    visual_style: Mapped[str] = mapped_column(Text, default="", server_default="")
+    brand_colors: Mapped[list] = mapped_column(JSON, default=list)
     is_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
     workspace: Mapped[Workspace] = relationship(back_populates="profile")
 
@@ -151,6 +154,9 @@ class SocialAccount(Base, Timestamps):
     audience: Mapped[str] = mapped_column(Text, default="", server_default="")
     pillars: Mapped[list] = mapped_column(JSON, default=list)
     focus: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # Visual identity of this page; overrides the brand's when set.
+    visual_style: Mapped[str] = mapped_column(Text, default="", server_default="")
+    brand_colors: Mapped[list] = mapped_column(JSON, default=list)
 
 
 class AccountToken(Base, Timestamps):

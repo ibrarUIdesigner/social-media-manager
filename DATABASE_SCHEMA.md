@@ -88,3 +88,7 @@ New columns `audience` (text), `pillars` (JSON list), `focus` (text): what a pag
 - `ai_models`: provider, model_id, label, enabled, allow_fallback, optional prices per million tokens. Unique on provider and model_id. Global to the installation.
 - `ai_routes`: task (PK), ordered `model_ids`, `strategy` (manual | cheapest | fastest), `fallback`.
 - `ai_usage`: `provider` and `model` widened (OpenRouter ids are long); new `fallback_from` records failed tries before the answer.
+
+## Visual identity (migration 0013)
+- `brand_profiles.visual_style` (text) and `brand_profiles.brand_colors` (JSON list of hex strings, max 8).
+- `social_accounts.visual_style` and `social_accounts.brand_colors`: the Page's own look; when set they override the brand's for that Page's image prompts.

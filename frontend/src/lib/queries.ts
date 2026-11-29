@@ -7,7 +7,7 @@ import {
   type AnalyticsOverview, type PostMetricsRow, type BestTimes, type SyncSummary,
   type InboxItem, type InboxDetail, type InboxSummary, type InboxSyncResult, type InboxStatus, type InboxIntent, type Reply,
   type AppNotification, type AutoStatus, type DailyPlan, type NotificationList, type ReportPreview, type ReportSettings, type StrategyReport,
-  type IdeasResult, type AiConfig, type AiModelInfo, type AiRouteInfo, type AvailableModel, type AiTestResult, type PlannerAccount, type PlannerPageData, type PlanItemInfo, type ContentPlanInfo, type PageSnapshotInfo, type PageAnalysisInfo, type PlannedCalendarEntry, type PostsComparison, type PlanFormat, type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
+  type IdeasResult, type ImageModels, type AiConfig, type AiModelInfo, type AiRouteInfo, type AvailableModel, type AiTestResult, type PlannerAccount, type PlannerPageData, type PlanItemInfo, type ContentPlanInfo, type PageSnapshotInfo, type PageAnalysisInfo, type PlannedCalendarEntry, type PostsComparison, type PlanFormat, type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
 } from './api'
 import { useWorkspace } from './session'
 
@@ -101,7 +101,7 @@ export function useAccountMutations() {
     disconnect: useMutation({ mutationFn: (id: string) => post<SocialAccount>(`/accounts/${id}/disconnect`), onSuccess: done }),
     remove: useMutation({ mutationFn: (id: string) => del(`/accounts/${id}`), onSuccess: done }),
     saveProfile: useMutation({
-      mutationFn: (v: { id: string; audience: string; pillars: string[]; focus: string }) => put<SocialAccount>(`/accounts/${v.id}/profile`, { audience: v.audience, pillars: v.pillars, focus: v.focus }),
+      mutationFn: (v: { id: string; audience: string; pillars: string[]; focus: string; visual_style: string; brand_colors: string[] }) => put<SocialAccount>(`/accounts/${v.id}/profile`, { audience: v.audience, pillars: v.pillars, focus: v.focus, visual_style: v.visual_style, brand_colors: v.brand_colors }),
       onSuccess: (a) => { done(); try { localStorage.removeItem(`bp-ideas:${active.id}:${a.id}`) } catch { /* ignore */ } void qc.invalidateQueries({ queryKey: ['ideas-default', active.id] }) },
     }),
     fallback: useMutation({
@@ -164,6 +164,11 @@ export function useStudioMutations() {
     imagePrompt: useMutation({
       mutationFn: (v: { id: string; instruction: string; body?: string; cta?: string; hashtags?: string[]; includeText?: boolean }) =>
         post<Variant>(`/variants/${v.id}/image-prompt`, { instruction: v.instruction, body: v.body, cta: v.cta, hashtags: v.hashtags, include_text: v.includeText ?? true }),
+      onSuccess: refresh,
+    }),
+    generateImage: useMutation({
+      mutationFn: (v: { id: string; provider: string; model_id: string; aspect: string; prompt?: string }) =>
+        post<Variant>(`/variants/${v.id}/generate-image`, { provider: v.provider, model_id: v.model_id, aspect: v.aspect, prompt: v.prompt }),
       onSuccess: refresh,
     }),
     remove: useMutation({ mutationFn: (id: string) => del(`/content/${id}`), onSuccess: refresh }),
@@ -500,6 +505,9 @@ export function usePlannerMutations(accountId: string) {
 
 
 // ---------------------------------------------------------------- AI models and routing
+export function useImageModels() {
+  return useQuery({ queryKey: ['image-models'], queryFn: () => get<ImageModels>('/image-models'), staleTime: 60_000 })
+}
 export function useAiConfig() {
   return useQuery({ queryKey: ['ai-config'], queryFn: () => get<AiConfig>('/ai-config'), refetchInterval: 30_000 })
 }

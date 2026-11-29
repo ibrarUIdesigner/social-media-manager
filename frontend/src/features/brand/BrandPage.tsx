@@ -9,11 +9,13 @@ import { TagInput } from '../../components/ui/TagInput'
 import { useToast } from '../../components/ui/Toast'
 import { ApiError, type BrandProfile } from '../../lib/api'
 import { useProfile, useSaveProfile } from '../../lib/queries'
+import { VisualIdentityFields } from '../studio/VisualIdentityFields'
 
 type Draft = Omit<BrandProfile, 'is_confirmed' | 'updated_at'>
 const toDraft = (p: BrandProfile): Draft => ({
   display_name: p.display_name, headline: p.headline, bio: p.bio, tone: p.tone, audience: p.audience,
   services: p.services, pillars: p.pillars, ctas: p.ctas, banned_topics: p.banned_topics, links: p.links,
+  visual_style: p.visual_style ?? '', brand_colors: p.brand_colors ?? [],
 })
 
 export function BrandPage() {
@@ -96,6 +98,9 @@ export function BrandPage() {
             <TagInput label="Offers and calls to action" values={d.ctas} onChange={(v) => set('ctas', v)} placeholder="e.g. Book a 20-minute call" />
             <TagInput label="Banned topics" hint="AI will never write about these." values={d.banned_topics} onChange={(v) => set('banned_topics', v)} placeholder="Add a topic" />
             <TagInput label="Links" values={d.links} onChange={(v) => set('links', v)} placeholder="https://..." />
+          </Section>
+          <Section n="04" title="Visual identity" blurb="How your images should look. Used when the AI writes image prompts, so every image feels like your brand.">
+            <VisualIdentityFields colors={d.brand_colors} onColors={(c) => set('brand_colors', c)} style={d.visual_style} onStyle={(v) => set('visual_style', v)} />
           </Section>
           <div className="sticky bottom-16 z-10 flex justify-end gap-2 rounded-card border border-line bg-surface/90 p-3 shadow-md backdrop-blur md:bottom-3">
             <Button type="button" variant="secondary" disabled={!dirty} onClick={() => setD(toDraft(q.data))}>Reset</Button>

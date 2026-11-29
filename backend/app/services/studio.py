@@ -194,7 +194,7 @@ def _stored_claims(raw: list[dict], refs: dict[str, VerifiedFact]) -> list[dict]
 def _meta(res: AIResult, mode: str, instruction: str, image_prompt: str = "") -> dict:
     return {
         "image_prompt": image_prompt,
-        "provider": get_settings().ai_provider,
+        "provider": res.provider or get_settings().ai_provider,
         "model": res.model,
         "prompt_version": PROMPT_VERSION,
         "input_tokens": res.input_tokens,
@@ -372,6 +372,35 @@ def regenerate_variant(
     return v
 
 
+def visual_identity(db: Session, ws_id: str, v: PostVariant) -> image_prompt_ai.Identity:
+    """Brand look for image briefs. The Page's own colours and notes override the brand's."""
+    profile = db.scalar(select(BrandProfile).where(BrandProfile.workspace_id == ws_id))
+    page = db.get(SocialAccount, v.social_account_id) if v.social_account_id else None
+    ident = image_prompt_ai.Identity()
+    if profile:
+        ident.brand_name = profile.display_name
+        ident.headline = profile.headline
+        ident.tone = profile.tone
+        ident.audience = profile.audience or ""
+        ident.colors = list(profile.brand_colors or [])
+        ident.colors_from = "brand" if ident.colors else ""
+        ident.visual_style = (profile.visual_style or "").strip()
+    if page:
+        ident.page_name = account_label(page)
+        ident.page_about = (page.focus or "").strip()
+        if page.audience.strip():
+            ident.audience = page.audience.strip()
+        if page.brand_colors:
+            ident.colors, ident.colors_from = list(page.brand_colors), "page"
+        if page.visual_style.strip():
+            ident.visual_style = (
+                f"{ident.visual_style} Page-specific: {page.visual_style.strip()}"
+                if ident.visual_style
+                else page.visual_style.strip()
+            )
+    return ident
+
+
 def generate_image_prompt(
     db: Session,
     user: User,
@@ -405,9 +434,10 @@ def generate_image_prompt(
         cta=v.cta if cta is None else cta,
         hashtags=v.hashtags if hashtags is None else hashtags,
         include_text=include_text,
+        identity=visual_identity(db, ws.id, v),
     )
     try:
-        res = provider.generate(system, prompt, max_tokens=600)
+        res = provider.generate(system, prompt, max_tokens=900)
     except AIUnavailable:
         record_usage(
             db, user, ws, "studio.image_prompt", provider, None, image_prompt_ai.PROMPT_VERSION

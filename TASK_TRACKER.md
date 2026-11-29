@@ -327,3 +327,9 @@ Run read-only against the connected Page. Verified: account check, follower coun
 **Dependency notes:** framer-motion added for the requested interactive UI. React Hook Form + Zod from TECH_SPEC not added yet; forms use controlled inputs plus server-side Pydantic validation.
 **Known limitations:** Docker Compose/Postgres not done; password-reset email not sent (link printed to console only when `DEV_PRINT_RESET_LINKS=true`); in-memory rate limiter (single process); no frontend e2e tests; password-reset and agency flows tested via API only.
 **Remaining:** Phase 2 onward; open questions in this file (services/pillars confirmation, email provider).
+
+### Studio: model visibility, brand-aware image prompts, image generation (2026-11-29)
+- [x] Studio shows which model will write the post (from the configured route) and which model and provider wrote each draft; draft metadata now records the provider that actually answered
+- [x] Visual identity: brand colours and style on the Brand page, per-Page override in the page profile (migration 0013)
+- [x] Image prompt v3: brand, Page, colours, style, hierarchy and contrast rules, full post context
+- [x] Generate image button (Gemini, OpenRouter, AI/ML API, Cloudflare): **untested live**, mocked tests only
