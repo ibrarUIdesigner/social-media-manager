@@ -73,7 +73,7 @@ def ideas(
             raise HTTPException(422, "Unknown account")
         page = studio.account_brief(acct)
     system, prompt, basis = idea_prompts(db, ws, body.count, body.platforms, body.focus, page)
-    provider = get_ai_provider()
+    provider = get_ai_provider("ideas")
     try:
         res = provider.generate(system, prompt, max_tokens=1500)
     except AIUnavailable as exc:
@@ -111,7 +111,7 @@ def generate(
             raise HTTPException(422, "Choose a connected account for that platform.")
         accounts[p] = a
     try:
-        provider = get_ai_provider()
+        provider = get_ai_provider("adapt" if body.mode == "repurpose" else "content")
         item, missing = studio.generate_content(
             db,
             user,
@@ -245,7 +245,7 @@ def regenerate(
     if v.status in ("scheduled", "publishing", "published"):
         raise HTTPException(409, "This draft is scheduled or published and cannot be regenerated.")
     try:
-        v = studio.regenerate_variant(db, user, ws, get_ai_provider(), v, body.instruction)
+        v = studio.regenerate_variant(db, user, ws, get_ai_provider("short"), v, body.instruction)
     except AIUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc
     except studio.GenerationError as exc:
@@ -268,7 +268,7 @@ def image_prompt(
             db,
             user,
             ws,
-            get_ai_provider(),
+            get_ai_provider("short"),
             v,
             body.instruction,
             body=body.body,

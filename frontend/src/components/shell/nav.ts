@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BadgeCheck, CalendarDays, FileText, Home, Image, Inbox, Lightbulb, ListChecks, Map, Palette, PenLine, Plug, Send, ShieldCheck, Sparkles, Users, Zap, type LucideIcon } from 'lucide-react'
+import { Activity, BarChart3, BadgeCheck, CalendarDays, Cpu, FileText, Home, Image, Inbox, Lightbulb, ListChecks, Map, Palette, PenLine, Plug, Send, ShieldCheck, Sparkles, Users, Zap, type LucideIcon } from 'lucide-react'
 
 export interface NavItem { group: string; to: string; label: string; icon: LucideIcon; keywords: string }
 
@@ -17,6 +17,7 @@ export const NAV: NavItem[] = [
   { group: 'Grow', to: '/strategist', label: 'Strategist', icon: Lightbulb, keywords: 'ai recommendations what to post next content gaps analysis plan strategy' },
   { group: 'Grow', to: '/automation', label: 'Automation', icon: Zap, keywords: 'plan today auto publish routine queue email report weekly notifications' },
   { group: 'Setup', to: '/accounts', label: 'Accounts', icon: Plug, keywords: 'connect linkedin x facebook instagram oauth social' },
+  { group: 'Setup', to: '/ai', label: 'AI models', icon: Cpu, keywords: 'ai provider model key mistral cloudflare openrouter gemini groq fallback routing cost' },
   { group: 'Setup', to: '/brand', label: 'Brand profile', icon: Palette, keywords: 'identity tone pillars services audience' },
   { group: 'Setup', to: '/facts', label: 'Verified facts', icon: BadgeCheck, keywords: 'claims truth evidence' },
   { group: 'System', to: '/playground', label: 'AI playground', icon: Sparkles, keywords: 'claude generate test prompt' },

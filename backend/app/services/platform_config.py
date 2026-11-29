@@ -104,6 +104,76 @@ GROUPS: dict[str, dict] = {
             ),
         ],
     },
+    "ai_gemini": {
+        "label": "Gemini",
+        "platforms": [],
+        "docs": "https://aistudio.google.com/apikey",
+        "steps": ["Create an API key in Google AI Studio and paste it here."],
+        "fields": [
+            Field("gemini_api_key", "API key", "secret", "Encrypted at rest. Never shown again.")
+        ],
+    },
+    "ai_groq": {
+        "label": "Groq",
+        "platforms": [],
+        "docs": "https://console.groq.com/keys",
+        "steps": ["Create an API key in the Groq console and paste it here."],
+        "fields": [
+            Field("groq_api_key", "API key", "secret", "Encrypted at rest. Never shown again.")
+        ],
+    },
+    "ai_mistral": {
+        "label": "Mistral",
+        "platforms": [],
+        "docs": "https://console.mistral.ai/api-keys",
+        "steps": ["Create an API key in the Mistral console and paste it here."],
+        "fields": [
+            Field("mistral_api_key", "API key", "secret", "Encrypted at rest. Never shown again.")
+        ],
+    },
+    "ai_cloudflare": {
+        "label": "Cloudflare Workers AI",
+        "platforms": [],
+        "docs": "https://dash.cloudflare.com/profile/api-tokens",
+        "steps": [
+            "In the Cloudflare dashboard, copy your Account ID (Workers AI > Use REST API shows it).",
+            "Create an API token with the Workers AI permission and paste it here.",
+        ],
+        "fields": [
+            Field(
+                "cloudflare_account_id",
+                "Account ID",
+                "text",
+                "Not secret. Needed to build the Workers AI address.",
+            ),
+            Field(
+                "cloudflare_api_token",
+                "API token",
+                "secret",
+                "Encrypted at rest. Never shown again.",
+            ),
+        ],
+    },
+    "ai_openrouter": {
+        "label": "OpenRouter",
+        "platforms": [],
+        "docs": "https://openrouter.ai/keys",
+        "steps": [
+            "Create an API key at openrouter.ai/keys and paste it here. Add credit if you use paid models."
+        ],
+        "fields": [
+            Field(
+                "openrouter_api_key", "API key", "secret", "Encrypted at rest. Never shown again."
+            ),
+            Field(
+                "openrouter_site_url",
+                "Your site address",
+                "url",
+                "Optional. Sent to OpenRouter for app attribution.",
+                "https://your-site.example.com",
+            ),
+        ],
+    },
     "general": {
         "label": "Connection settings",
         "platforms": [],

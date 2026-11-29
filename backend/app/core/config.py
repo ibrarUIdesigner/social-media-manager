@@ -39,6 +39,17 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3-flash-preview"
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
+    mistral_api_key: str = ""
+    mistral_model: str = ""
+    cloudflare_api_token: str = ""
+    cloudflare_account_id: str = ""
+    cloudflare_model: str = ""
+    openrouter_api_key: str = ""
+    openrouter_model: str = ""
+    openrouter_site_url: str = ""  # optional app attribution sent to OpenRouter
+    openrouter_app_name: str = "BrandPilot"
+    ai_timeout_seconds: int = 60
+    ai_max_retries: int = 2  # extra tries on the same model for timeouts, 5xx and short rate limits
     dev_print_reset_links: bool = False
     # Social integrations. Empty client id => platform "not configured" (fallback mode only).
     token_encryption_key: str = ""  # urlsafe-base64 of 32 random bytes

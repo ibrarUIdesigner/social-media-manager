@@ -225,7 +225,7 @@ def analyse(
     db: Session = Depends(get_db),
 ) -> dict:
     a = _guard(lambda: svc.account_of(db, ws, account_id))
-    return _analysis_out(_guard(lambda: svc.analyse(db, user, ws, get_ai_provider(), a)))
+    return _analysis_out(_guard(lambda: svc.analyse(db, user, ws, get_ai_provider("analysis"), a)))
 
 
 @router.post("/{account_id}/apply-profile")
@@ -258,7 +258,7 @@ def create_plan(
             db,
             user,
             ws,
-            get_ai_provider(),
+            get_ai_provider("plan"),
             a,
             period=body.period,
             start=start,
@@ -309,7 +309,11 @@ def regenerate(
     it = _guard(lambda: svc.item_of(db, ws, item_id))
     return _item_out(
         db,
-        _guard(lambda: svc.regenerate_item(db, user, ws, get_ai_provider(), it, body.instruction)),
+        _guard(
+            lambda: svc.regenerate_item(
+                db, user, ws, get_ai_provider("short"), it, body.instruction
+            )
+        ),
     )
 
 
@@ -333,7 +337,9 @@ def draft(
     db: Session = Depends(get_db),
 ) -> dict:
     it = _guard(lambda: svc.item_of(db, ws, item_id))
-    return _item_out(db, _guard(lambda: svc.create_draft(db, user, ws, get_ai_provider(), it)))
+    return _item_out(
+        db, _guard(lambda: svc.create_draft(db, user, ws, get_ai_provider("content"), it))
+    )
 
 
 @router.get("/calendar/range")

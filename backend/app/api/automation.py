@@ -166,7 +166,7 @@ def strategy_generate(
     db: Session = Depends(get_db),
 ) -> dict:
     try:
-        provider = get_ai_provider()
+        provider = get_ai_provider("analysis")
         row = strategy.generate(db, user, ws, provider, body.days)
     except AIUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc

@@ -11,6 +11,7 @@ from app.ai.base import AIProvider, AIResult, AIUnavailable
 from app.ai.generation import PROMPT_VERSION, GenerationError, build_prompts, parse
 from app.core.config import get_settings
 from app.models import (
+    AIModel,
     AIUsage,
     BrandProfile,
     ContentItem,
@@ -41,11 +42,19 @@ NUMERIC_CLAIM_RE = re.compile(
 RANK = {"routine": 0, "important": 1, "sensitive": 2}
 
 
-def tokens_cost(inp: int | None, out: int | None) -> float | None:
+def tokens_cost(
+    inp: int | None, out: int | None, price_in: float | None = None, price_out: float | None = None
+) -> float | None:
+    """Cost from the model's own prices when the owner entered them, else the global prices.
+    Unknown prices mean no cost is shown, never a guess."""
     s = get_settings()
-    if inp is None or out is None or not (s.ai_price_input_per_mtok or s.ai_price_output_per_mtok):
+    if price_in is None or price_out is None:
+        price_in, price_out = s.ai_price_input_per_mtok, s.ai_price_output_per_mtok
+        if not (price_in or price_out):
+            return None
+    if inp is None or out is None:
         return None
-    return inp / 1e6 * s.ai_price_input_per_mtok + out / 1e6 * s.ai_price_output_per_mtok
+    return inp / 1e6 * price_in + out / 1e6 * price_out
 
 
 def record_usage(
@@ -57,17 +66,34 @@ def record_usage(
     res: AIResult | None,
     prompt_version: str = "",
 ) -> None:
+    used = (res.provider if res else None) or getattr(provider, "name", "unknown")
+    price = db.scalar(
+        select(AIModel).where(
+            AIModel.provider == used, AIModel.model_id == (res.model if res else "")
+        )
+    )
+    trail = res.attempts if res else (getattr(provider, "last_attempts", None) or [])
     db.add(
         AIUsage(
             workspace_id=ws.id,
             user_id=user.id,
             feature=feature,
-            provider=getattr(provider, "name", "unknown"),
+            provider=used,
             model=res.model if res else "",
             prompt_version=prompt_version,
+            fallback_from=", ".join(f"{a['provider']}:{a['kind']}" for a in trail)[:300],
             input_tokens=res.input_tokens if res else None,
             output_tokens=res.output_tokens if res else None,
-            cost_usd=tokens_cost(res.input_tokens, res.output_tokens) if res else None,
+            cost_usd=(
+                tokens_cost(
+                    res.input_tokens,
+                    res.output_tokens,
+                    price.price_in_per_mtok if price else None,
+                    price.price_out_per_mtok if price else None,
+                )
+                if res
+                else None
+            ),
             ok=res is not None,
         )
     )

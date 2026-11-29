@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from './components/shell/AppShell'
 import { AppSplash, ErrorState, NotFoundState } from './components/ui/States'
+import { AiModelsPage } from './features/ai/AiModelsPage'
 import { AccountsPage } from './features/accounts/AccountsPage'
 import { AutomationPage } from './features/automation/AutomationPage'
 import { StrategistPage } from './features/automation/StrategistPage'
@@ -57,6 +58,7 @@ function Authed() {
           <Route path="accounts" element={<AccountsPage />} />
           <Route path="brand" element={<BrandPage />} />
           <Route path="facts" element={<FactsPage />} />
+          <Route path="ai" element={<AiModelsPage />} />
           <Route path="playground" element={<PlaygroundPage />} />
           <Route path="activity" element={<ActivityPage />} />
           <Route path="roadmap" element={<RoadmapPage />} />

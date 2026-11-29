@@ -232,6 +232,14 @@ Run read-only against the connected Page. Verified: account check, follower coun
 - Not built: Instagram/LinkedIn feed reading, video and carousel formats, scheduling straight from the planner (drafts still go through Studio approval and scheduling), recurring plan templates
 - Known: planned times use the workspace time zone while the UI shows your browser's time zone
 
+### AI providers and routing (2026-11-29) — see AI_PROVIDERS.md
+- [x] Mistral, Cloudflare Workers AI and OpenRouter added beside Gemini and Groq behind the same interface; typed errors (rate limit, auth, timeout, server, bad request) without key leakage; configurable timeout and bounded retries
+- [x] Model catalog from each provider's own list endpoint, per-task routes (order, cheapest, fastest), opt-in fallback only to models marked as fallback, rest periods for failing models, usage records with the answering provider and fallback trail, per-model prices for cost
+- [x] AI models page (Setup): keys (encrypted, write-only), add and test models, route per job; all existing modules ask the router for their own task; with no routes the old AI_PROVIDER behaviour is unchanged
+- [x] 36 new tests; migration 0012
+- Live check: OpenRouter and Groq answered; Mistral key valid but account has no credit (HTTP 402); Cloudflare needs the Account ID before it can be checked; Gemini model list contains models the key cannot call
+- Not built: streaming, per-request model picker in Studio, cross-process cooldown state
+
 ### Delivery report — product audit pass
 **Completed:** items above.
 **Files:** `PRODUCT_AUDIT.md`, `PRODUCT_STRATEGY.md`, `UX_IMPROVEMENT_PLAN.md`, `IMPLEMENTATION_PLAN.md`, `backend/app/services/automation.py`, `backend/tests/test_automation.py`, `frontend/src/features/home/{HomePage,CommandCenter,PerformanceDetails}.tsx`, `frontend/src/features/studio/{DecisionPanel,StudioPage,VariantEditor}.tsx`, `frontend/src/features/approvals/ApprovalsPage.tsx`, `frontend/src/features/automation/{StrategistPage,StrategistTab,AutomationPage}.tsx`, `frontend/src/features/inbox/InboxPage.tsx`, `frontend/src/components/shell/{nav.ts,AppShell.tsx}`, `frontend/src/App.tsx`, `frontend/src/lib/api.ts`, `frontend/vite.config.ts`.

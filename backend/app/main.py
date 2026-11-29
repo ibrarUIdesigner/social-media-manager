@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import (
     accounts,
+    ai_config,
     analytics,
     auth,
     automation,
@@ -52,6 +53,7 @@ app.include_router(accounts.router)
 app.include_router(accounts.callback_router)
 app.include_router(platform_config.router)
 app.include_router(planner.router)
+app.include_router(ai_config.router)
 app.include_router(studio.router)
 app.include_router(publishing.router)
 app.include_router(analytics.router)

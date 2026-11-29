@@ -98,7 +98,7 @@ def net(monkeypatch):
 @pytest.fixture()
 def ai(monkeypatch):
     f = FakeAI()
-    monkeypatch.setattr("app.api.inbox.get_ai_provider", lambda: f)
+    monkeypatch.setattr("app.api.inbox.get_ai_provider", lambda *a, **k: f)
     return f
 
 

@@ -301,7 +301,7 @@ def suggest(
     i = _item(db, ws, item_id)
     try:
         r = svc.suggest_reply(
-            db, user, ws, get_ai_provider(), i, body.instruction, replace=body.replace
+            db, user, ws, get_ai_provider("short"), i, body.instruction, replace=body.replace
         )
     except AIUnavailable as exc:
         raise HTTPException(503, str(exc)) from exc

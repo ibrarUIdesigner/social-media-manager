@@ -63,8 +63,8 @@ def plan_reply(n, titles=None):
 @pytest.fixture()
 def ai(monkeypatch):
     f = FakeAI()
-    monkeypatch.setattr("app.api.planner.get_ai_provider", lambda: f)
-    monkeypatch.setattr("app.api.studio.get_ai_provider", lambda: f)
+    monkeypatch.setattr("app.api.planner.get_ai_provider", lambda *a, **k: f)
+    monkeypatch.setattr("app.api.studio.get_ai_provider", lambda *a, **k: f)
     return f
 
 

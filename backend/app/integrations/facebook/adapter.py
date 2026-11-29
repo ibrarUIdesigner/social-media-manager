@@ -105,9 +105,7 @@ class FacebookAdapter:
             meta.raise_if_expired(r)
             if meta.is_permission_denied(r):
                 out.unavailable = "permission"
-                out.detail = (
-                    "Facebook will not share this Page's details. Reconnect and approve page access."
-                )
+                out.detail = "Facebook will not share this Page's details. Reconnect and approve page access."  # noqa: E501
                 return out
             info = check(r, "Facebook Page details")
             out.about = str(info.get("about") or "")

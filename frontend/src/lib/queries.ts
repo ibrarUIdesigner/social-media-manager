@@ -7,7 +7,7 @@ import {
   type AnalyticsOverview, type PostMetricsRow, type BestTimes, type SyncSummary,
   type InboxItem, type InboxDetail, type InboxSummary, type InboxSyncResult, type InboxStatus, type InboxIntent, type Reply,
   type AppNotification, type AutoStatus, type DailyPlan, type NotificationList, type ReportPreview, type ReportSettings, type StrategyReport,
-  type IdeasResult, type PlannerAccount, type PlannerPageData, type PlanItemInfo, type ContentPlanInfo, type PageSnapshotInfo, type PageAnalysisInfo, type PlannedCalendarEntry, type PlanFormat, type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
+  type IdeasResult, type AiConfig, type AiModelInfo, type AiRouteInfo, type AvailableModel, type AiTestResult, type PlannerAccount, type PlannerPageData, type PlanItemInfo, type ContentPlanInfo, type PageSnapshotInfo, type PageAnalysisInfo, type PlannedCalendarEntry, type PlanFormat, type Lead, type LeadDetail, type LeadKpis, type LeadStage, type LeadChannel, type Attribution,
 } from './api'
 import { useWorkspace } from './session'
 
@@ -495,5 +495,25 @@ export function usePlannerMutations(accountId: string) {
     regenerate: useMutation({ mutationFn: (v: { id: string; instruction: string }) => post<PlanItemInfo>(`/planner/items/${v.id}/regenerate`, { instruction: v.instruction }), onSettled: refresh }),
     setStatus: useMutation({ mutationFn: (v: { id: string; status: 'suggested' | 'approved' | 'skipped' }) => post<PlanItemInfo>(`/planner/items/${v.id}/status/${v.status}`), onSuccess: refresh }),
     draft: useMutation({ mutationFn: (id: string) => post<PlanItemInfo>(`/planner/items/${id}/draft`), onSettled: refresh }),
+  }
+}
+
+
+// ---------------------------------------------------------------- AI models and routing
+export function useAiConfig() {
+  return useQuery({ queryKey: ['ai-config'], queryFn: () => get<AiConfig>('/ai-config'), refetchInterval: 30_000 })
+}
+export function useProviderModels(provider: string | null) {
+  return useQuery({ queryKey: ['ai-provider-models', provider], queryFn: () => get<AvailableModel[]>(`/ai-config/providers/${provider}/models`), enabled: !!provider, staleTime: 5 * 60_000, retry: false })
+}
+export function useAiMutations() {
+  const qc = useQueryClient()
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); void qc.invalidateQueries({ queryKey: ['usage'] }) }
+  return {
+    addModel: useMutation({ mutationFn: (b: { provider: string; model_id: string; label?: string; price_in_per_mtok?: number | null; price_out_per_mtok?: number | null }) => post<AiModelInfo>('/ai-config/models', b), onSuccess: refresh }),
+    patchModel: useMutation({ mutationFn: (v: { id: string; fields: Record<string, unknown> }) => patch<AiModelInfo>(`/ai-config/models/${v.id}`, v.fields), onSuccess: refresh }),
+    removeModel: useMutation({ mutationFn: (id: string) => del(`/ai-config/models/${id}`), onSuccess: refresh }),
+    setRoute: useMutation({ mutationFn: (v: { task: string; model_ids: string[]; strategy: string; fallback: boolean }) => put<AiRouteInfo>(`/ai-config/routes/${v.task}`, { model_ids: v.model_ids, strategy: v.strategy, fallback: v.fallback }), onSuccess: refresh }),
+    test: useMutation({ mutationFn: (id: string) => post<AiTestResult>('/ai-config/test', { model_id: id }), onSettled: refresh }),
   }
 }

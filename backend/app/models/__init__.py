@@ -253,9 +253,10 @@ class AIUsage(Base, Timestamps):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     feature: Mapped[str] = mapped_column(String(40))
-    provider: Mapped[str] = mapped_column(String(20))
-    model: Mapped[str] = mapped_column(String(60))
+    provider: Mapped[str] = mapped_column(String(30))
+    model: Mapped[str] = mapped_column(String(160))
     prompt_version: Mapped[str] = mapped_column(String(30), default="")
+    fallback_from: Mapped[str] = mapped_column(String(300), default="", server_default="")
     input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cost_usd: Mapped[float | None] = mapped_column(Float, nullable=True)
@@ -642,3 +643,31 @@ class PlanItem(Base, Timestamps):
         ForeignKey("content_items.id"), nullable=True
     )
     plan: Mapped["ContentPlan"] = relationship(back_populates="items")
+
+
+class AIModel(Base, Timestamps):
+    """A model the owner chose to make available. Global to the installation, like the keys."""
+
+    __tablename__ = "ai_models"
+    __table_args__ = (UniqueConstraint("provider", "model_id"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    provider: Mapped[str] = mapped_column(String(30))
+    model_id: Mapped[str] = mapped_column(String(160))
+    label: Mapped[str] = mapped_column(String(160), default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # A model is only ever used as a fallback when the owner switched this on.
+    allow_fallback: Mapped[bool] = mapped_column(Boolean, default=False)
+    price_in_per_mtok: Mapped[float | None] = mapped_column(Float, nullable=True)
+    price_out_per_mtok: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+
+class AIRoute(Base, Timestamps):
+    """Which models serve a kind of task, in the owner's order."""
+
+    __tablename__ = "ai_routes"
+    task: Mapped[str] = mapped_column(String(30), primary_key=True)
+    model_ids: Mapped[list] = mapped_column(JSON, default=list)  # ai_models ids, first is primary
+    strategy: Mapped[str] = mapped_column(
+        String(12), default="manual"
+    )  # manual | cheapest | fastest
+    fallback: Mapped[bool] = mapped_column(Boolean, default=True)

@@ -356,3 +356,25 @@ export interface PlannerPageData {
   snapshot: PageSnapshotInfo; analysis: PageAnalysisInfo | null; plan: ContentPlanInfo | null
 }
 export interface PlannedCalendarEntry { id: string; account_id: string; platform: Platform; account_name: string; title: string; format: PlanFormat; status: PlanItemStatus; when: string }
+
+
+// ---------------------------------------------------------------- AI models and routing
+export interface AiProviderInfo {
+  id: string; label: string; configured: boolean; group: string | null; is_legacy_default: boolean
+  sources: Record<string, 'app' | 'env' | 'unset'>; missing: string[]
+}
+export interface AiModelInfo {
+  id: string; provider: string; model_id: string; label: string; enabled: boolean; allow_fallback: boolean
+  price_in_per_mtok: number | null; price_out_per_mtok: number | null; ready: boolean; observed_ms: number | null
+}
+export interface AiRouteInfo {
+  task: string; label: string; hint: string; model_ids: string[]; strategy: 'manual' | 'cheapest' | 'fastest'; fallback: boolean
+  effective: { source: string; chain: { provider: string; model: string; role: 'primary' | 'fallback' | 'unused' }[]; error?: string }
+}
+export interface AiConfig {
+  providers: AiProviderInfo[]; models: AiModelInfo[]; routes: AiRouteInfo[]
+  cooldowns: { provider: string; model: string; seconds: number; reason: string }[]
+  legacy: { provider: string; model: string } | null
+}
+export interface AvailableModel { id: string; label: string; context: number | null; price_in?: number | null; price_out?: number | null; free?: boolean }
+export interface AiTestResult { ok: boolean; error?: string; latency_ms?: number; input_tokens?: number | null; output_tokens?: number | null; reply?: string }
