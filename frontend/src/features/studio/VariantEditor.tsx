@@ -100,7 +100,7 @@ function ImagePromptCard({ v, body, cta, tags }: { v: Variant; body: string; cta
 }
 
 /** Editor, visual, checklist, preview and the decision for one platform version. Remounts when the editable text changes on the server. */
-export function VariantEditor({ v, rule, profile, onNext, plannedAt }: { v: Variant; rule: PlatformRule; profile: BrandProfile; onNext?: () => void; plannedAt?: string }) {
+export function VariantEditor({ v, rule, profile, onNext, plannedAt, solo = true }: { v: Variant; rule: PlatformRule; profile: BrandProfile; onNext?: () => void; plannedAt?: string; solo?: boolean }) {
   const m = useStudioMutations()
   const accounts = useAccounts()
   const attach = useAttachMedia()
@@ -129,8 +129,9 @@ export function VariantEditor({ v, rule, profile, onNext, plannedAt }: { v: Vari
         <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: PLATFORM_DOT[v.platform] }} />
         <div className="grid gap-4 p-4 pl-5 lg:grid-cols-[auto_minmax(0,1fr)] lg:items-center lg:gap-8">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-2 text-body-lg font-semibold"><span className="size-2.5 rounded-full" style={{ background: PLATFORM_DOT[v.platform] }} aria-hidden />{PLATFORM_LABEL[v.platform]}{page && <span className="font-normal text-ink-muted"> · {page}</span>}</span>
-            <StatusBadge status={v.status} /><ImportanceBadge importance={v.importance} />
+            {!solo && <span className="text-caption font-medium text-ink-muted">Progress</span>}
+            {solo && <span className="inline-flex items-center gap-2 text-body-lg font-semibold"><span className="size-2.5 rounded-full" style={{ background: PLATFORM_DOT[v.platform] }} aria-hidden />{PLATFORM_LABEL[v.platform]}{page && <span className="font-normal text-ink-muted"> · {page}</span>}</span>}
+            <StatusBadge status={v.status} />{solo && <ImportanceBadge importance={v.importance} />}
           </div>
           <Stepper status={v.status} />
         </div>

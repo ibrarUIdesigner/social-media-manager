@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorState, Skeleton } from '../../components/ui/Feedback'
 import { ProgressBar } from '../../components/ui/States'
-import { ApiError, type ContentItem, type GenerateRequest, type Platform } from '../../lib/api'
+import { ApiError, type ContentItem, type GenerateRequest, type Platform, type SocialAccount } from '../../lib/api'
 import { cn, timeAgo } from '../../lib/cn'
 import { useAccounts, useContentItem, useContentList, usePlatformRules, useProfile, useFacts, useStudioMutations } from '../../lib/queries'
 import { ImportanceBadge, ALL_PLATFORMS, PLATFORM_DOT, PLATFORM_LABEL } from './badges'
@@ -15,6 +15,59 @@ import { PageProfileModal } from './PageProfileModal'
 import { useDefaultIdeas } from './IdeaPills'
 import { VariantEditor } from './VariantEditor'
 
+
+const STATUS_TEXT: Record<string, string> = {
+  draft: 'Draft', needs_review: 'Needs review', approved: 'Approved', scheduled: 'Scheduled',
+  publishing: 'Publishing', published: 'Published', failed: 'Failed', cancelled: 'Cancelled',
+}
+const STATUS_DOT: Record<string, string> = {
+  draft: 'bg-line-strong', cancelled: 'bg-line-strong', needs_review: 'bg-warning', approved: 'bg-brand/60',
+  scheduled: 'bg-brand', publishing: 'bg-brand', published: 'bg-success', failed: 'bg-danger',
+}
+
+/** One card for the open draft: what it is, the brief it came from, and a tab per platform version with its state. */
+function DraftHeader({ item, variants, activeId, accounts, onPick, onEditBrief }: {
+  item: ContentItem; variants: ContentItem['variants']; activeId?: string; accounts: SocialAccount[]
+  onPick: (p: Platform) => void; onEditBrief: () => void
+}) {
+  const pageOf = (v: ContentItem['variants'][number]) =>
+    accounts.filter((a) => a.platform === v.platform).length > 1
+      ? accounts.find((a) => a.id === v.social_account_id)?.display_name ?? '' : ''
+  return (
+    <Card className="overflow-hidden shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 p-5">
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">{item.mode === 'repurpose' ? 'Repurposed' : 'New idea'}{item.pillar ? ` · ${item.pillar}` : ''} · {variants.length} {variants.length === 1 ? 'version' : 'versions'} · {timeAgo(item.created_at)}</p>
+          <h2 className="mt-1.5 font-display text-[24px] font-medium leading-tight tracking-tight">{item.title}</h2>
+          {item.brief && <p className="mt-2 line-clamp-2 max-w-3xl text-small text-ink-muted">{item.brief}</p>}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <ImportanceBadge importance={item.importance} />
+          <Button type="button" variant="secondary" className="h-8" icon={<PenLine className="size-3.5" />} onClick={onEditBrief}>Edit brief</Button>
+        </div>
+      </div>
+      {variants.length > 1 && (
+        <div role="tablist" aria-label="Platform versions" className="scroll-thin flex gap-1.5 overflow-x-auto border-t border-line bg-surface-sunken/40 px-3 py-2.5">
+          {variants.map((v) => {
+            const on = activeId === v.id
+            const page = pageOf(v)
+            return (
+              <button key={v.id} role="tab" aria-selected={on} onClick={() => onPick(v.platform)}
+                className={cn('flex shrink-0 items-center gap-2.5 rounded-input border px-3 py-1.5 text-left transition-[background-color,border-color,box-shadow]',
+                  on ? 'border-line-strong/50 bg-surface shadow-xs' : 'border-transparent hover:bg-surface/70')}>
+                <span className="grid size-6 place-items-center rounded-md font-display text-[11px] text-white" style={{ background: PLATFORM_DOT[v.platform] }} aria-hidden>{PLATFORM_LABEL[v.platform][0]}</span>
+                <span className="leading-tight">
+                  <span className={cn('block text-small', on ? 'font-semibold' : 'font-medium text-ink-muted')}>{PLATFORM_LABEL[v.platform]}{page ? ` · ${page}` : ''}</span>
+                  <span className="flex items-center gap-1.5 text-caption text-ink-muted"><span className={cn('size-1.5 rounded-full', STATUS_DOT[v.status])} aria-hidden />{STATUS_TEXT[v.status]}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </Card>
+  )
+}
 
 /** Header dropdown: jump to any recent piece of work without giving up page width. */
 function RecentMenu({ items, activeId, onOpen }: { items: ContentItem[]; activeId: string | null; onOpen: (id: string) => void }) {
@@ -198,18 +251,18 @@ export function StudioPage() {
           <p className="mt-1 text-small text-ink-muted">Describe the idea, pick where it goes, then review each platform version.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!profile.data.is_confirmed && (
-            <Link to="/brand" className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-3 py-1 text-caption text-warning-ink hover:underline">
-              <AlertCircle className="size-3.5" aria-hidden />Brand profile not confirmed</Link>
-          )}
-          {noFacts && (
-            <Link to="/facts" className="inline-flex items-center gap-1.5 rounded-full bg-surface-sunken px-3 py-1 text-caption text-ink-muted hover:text-ink hover:underline">
-              No verified facts: drafts avoid result claims</Link>
-          )}
           <RecentMenu items={recentItems} activeId={itemId} onOpen={(id) => { setTab(null); setParams({ item: id }) }} />
           {folded && <Button onClick={startNew} icon={<Plus className="size-4" />}>New post</Button>}
         </div>
       </header>
+
+      {!folded && (!profile.data.is_confirmed || noFacts) && (
+        <div role="note" className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-card border border-line bg-surface-sunken/50 px-4 py-2.5 text-small">
+          <span className="inline-flex items-center gap-1.5 font-medium text-ink-muted"><AlertCircle className="size-4" aria-hidden />Before you write</span>
+          {!profile.data.is_confirmed && <Link to="/brand" className="text-brand-ink hover:underline">Confirm your brand profile so drafts sound like you</Link>}
+          {noFacts && <Link to="/facts" className="text-brand-ink hover:underline">Add a verified fact; until then drafts avoid result claims</Link>}
+        </div>
+      )}
 
       {from && !itemId && (
         <p role="status" className="rounded-card border border-brand/25 bg-brand-soft px-4 py-2.5 text-small text-brand-ink">
@@ -230,20 +283,8 @@ export function StudioPage() {
               </div>
             </Card>
           ) : (
-            <div>
-              <Card className="overflow-hidden">
-                <AnimatePresence initial={false} mode="wait">
-                  {folded ? (
-                    <motion.div key="folded" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}
-                      className="flex flex-wrap items-center gap-3 px-4 py-3">
-                      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-soft text-brand-ink"><PenLine className="size-4" aria-hidden /></span>
-                      <div className="min-w-0 flex-1">
-                        <p className="eyebrow">{(item.data?.mode ?? mode) === 'generate' ? 'Brief' : 'Source'}</p>
-                        <p className="truncate text-small">{item.data?.brief || brief.trim() || item.data?.title || 'Open draft'}</p>
-                      </div>
-                      <Button type="button" variant="secondary" onClick={() => setComposerOpen(true)}>Edit brief</Button>
-                    </motion.div>
-                  ) : (
+            folded ? null : (
+              <Card className="overflow-hidden shadow-sm">
                     <motion.div key="open" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
                       <Composer profile={profile.data} pillars={effectivePillars} page={ctxPage} onEditPage={() => ctxPage && setEditPage(ctxPage.id)} rules={rules.data} usable={usable} available={available} notConnected={notConnected}
                         platforms={platforms} toggle={toggle} acct={acct} setAcct={(pl, id) => setAcct((m) => ({ ...m, [pl]: id }))}
@@ -253,10 +294,8 @@ export function StudioPage() {
                         ideas={ideas} onPickIdea={(i) => { setBrief(i.brief); setPicked(null); if (i.pillar && effectivePillars.includes(i.pillar)) setPillar(i.pillar); briefRef.current?.focus() }}
                         busy={generate.isPending} canCancel={!!itemId} onCancel={() => setComposerOpen(false)} onSubmit={submit} />
                     </motion.div>
-                  )}
-                </AnimatePresence>
               </Card>
-            </div>
+            )
           )}
 
           <section aria-live="polite" className="min-w-0">
@@ -292,35 +331,16 @@ export function StudioPage() {
               <Card className="space-y-3 p-6"><Skeleton className="h-6 w-1/3" /><Skeleton className="h-72" /></Card>
             ) : (
               <div>
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-h2">{item.data.title}</h2>
-                    <p className="text-caption text-ink-muted">{item.data.mode === 'repurpose' ? 'Repurposed' : 'New idea'}{item.data.pillar ? ` · ${item.data.pillar}` : ''} · {variants.length} {variants.length === 1 ? 'version' : 'versions'}</p>
-                  </div>
-                  <ImportanceBadge importance={item.data.importance} />
-                </div>
+                <DraftHeader item={item.data} variants={variants} activeId={activeTab?.id} accounts={usable} onPick={(p) => setTab(p)} onEditBrief={() => setComposerOpen(true)} />
                 {item.data.missing_platforms.length > 0 && (
-                  <p role="status" className="mb-3 rounded-card border border-warning/40 bg-warning-soft p-3 text-small text-warning-ink">
+                  <p role="status" className="my-3 rounded-card border border-warning/40 bg-warning-soft p-3 text-small text-warning-ink">
                     The AI did not return a version for {item.data.missing_platforms.map((p) => PLATFORM_LABEL[p]).join(', ')}. Generate again for those platforms.</p>
                 )}
-                {variants.length > 1 && <div role="tablist" aria-label="Platform versions" className="mb-4 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 shadow-xs">
-                  {variants.map((v) => {
-                    const on = activeTab?.id === v.id
-                    return (
-                      <button key={v.id} role="tab" aria-selected={on} onClick={() => setTab(v.platform)}
-                        className={cn('relative flex shrink-0 items-center gap-2 rounded-full px-4 py-1.5 text-small font-medium', on ? 'text-brand-on' : 'text-ink-muted hover:text-ink')}>
-                        {on && <motion.span layoutId="variant-tab" className="absolute inset-0 rounded-full bg-brand" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
-                        <span className="relative size-2 rounded-full ring-2 ring-white/70" style={{ background: PLATFORM_DOT[v.platform] }} aria-hidden />
-                        <span className="relative">{PLATFORM_LABEL[v.platform]}</span>
-                        {v.status === 'needs_review' && <span className="relative size-1.5 rounded-full bg-warning" aria-label="Needs review" />}
-                      </button>
-                    )
-                  })}
-                </div>}
+                <div className="h-5" aria-hidden />
                 <AnimatePresence mode="wait">
                   {activeTab && (
                     <motion.div key={`${activeTab.id}:${activeTab.body}:${activeTab.cta}:${activeTab.hashtags.join(',')}:${activeTab.media_suggestion}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
-                      <VariantEditor v={activeTab} rule={rules.data[activeTab.platform]} profile={profile.data} onNext={goNext} plannedAt={params.get('when') ?? undefined} />
+                      <VariantEditor v={activeTab} rule={rules.data[activeTab.platform]} profile={profile.data} onNext={goNext} plannedAt={params.get('when') ?? undefined} solo={variants.length === 1} />
                     </motion.div>
                   )}
                 </AnimatePresence>

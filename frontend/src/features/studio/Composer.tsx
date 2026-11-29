@@ -80,7 +80,12 @@ export function Composer(p: ComposerProps) {
         <textarea ref={p.briefRef} aria-label={p.mode === 'generate' ? 'Topic or brief' : 'Source to repurpose'} required minLength={3} maxLength={8000}
           value={p.brief} onChange={(e) => p.setBrief(e.target.value)}
           placeholder={p.mode === 'generate' ? 'A topic, a point of view, or rough notes...' : 'Paste your long post, article or notes here...'}
+          onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
           className="block min-h-32 w-full resize-y rounded-card border border-line bg-surface px-4 py-3 font-display text-[18px] leading-7 shadow-xs placeholder:text-ink-muted/60 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15" />
+        <div className="-mt-1 flex items-center justify-between text-caption text-ink-muted max-sm:justify-end">
+          <span className="hidden sm:inline"><kbd className="rounded-xs border border-line bg-surface-sunken px-1.5 font-mono text-[11px]">Ctrl</kbd> + <kbd className="rounded-xs border border-line bg-surface-sunken px-1.5 font-mono text-[11px]">Enter</kbd> to generate</span>
+          <span className="tabular">{p.brief.length.toLocaleString()} / 8,000</span>
+        </div>
         {p.mode === 'generate' && (
           <IdeaPills ideas={p.ideas} pillars={p.pillars} audience={brandAudience} selectedBrief={p.brief} onPick={p.onPickIdea} />
         )}
@@ -88,7 +93,10 @@ export function Composer(p: ComposerProps) {
 
       {/* Where */}
       <section className="space-y-3 p-5" aria-label="Where it will be posted">
-        <h2 className="text-body-lg font-semibold">Post to</h2>
+        <div>
+          <h2 className="text-body-lg font-semibold">Post to</h2>
+          <p className="text-caption text-ink-muted">Each platform gets its own native version, written for the account you pick.</p>
+        </div>
         <fieldset>
           <legend className="sr-only">Platforms and pages</legend>
           <div className="grid items-start gap-2.5 sm:grid-cols-2">
@@ -138,7 +146,10 @@ export function Composer(p: ComposerProps) {
       {/* Direction */}
       <section className="space-y-4 bg-surface-sunken/40 p-5" aria-label="Direction">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-body-lg font-semibold">Direction</h2>
+          <div>
+            <h2 className="text-body-lg font-semibold">Direction</h2>
+            <p className="text-caption text-ink-muted">Optional. Defaults come from your brand profile, or from the selected page.</p>
+          </div>
           {p.page && (
             <button type="button" onClick={p.onEditPage} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-caption transition-colors hover:border-line-strong">
               <span className="size-2 rounded-full" style={{ background: PLATFORM_DOT[p.page.platform] }} aria-hidden />
@@ -185,6 +196,9 @@ export function Composer(p: ComposerProps) {
       </section>
 
       <footer className="flex flex-wrap items-center gap-3 p-4 sm:px-5">
+        <span className="flex -space-x-1.5" aria-hidden>
+          {p.platforms.map((pl) => <span key={pl} className="size-5 rounded-full ring-2 ring-surface" style={{ background: PLATFORM_DOT[pl] }} />)}
+        </span>
         <p className="min-w-0 flex-1 truncate text-small text-ink-muted">
           {p.platforms.length === 0 ? 'Choose at least one platform.' : <>Writing <span className="font-medium text-ink">{p.platforms.length} {p.platforms.length === 1 ? 'version' : 'versions'}</span>: {summary}</>}
         </p>
