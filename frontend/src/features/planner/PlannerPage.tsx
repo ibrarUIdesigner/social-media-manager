@@ -190,7 +190,7 @@ function Workspace({ id }: { id: string }) {
           </ul>
           {s.about && <p className="rounded-card bg-surface-sunken/60 px-3.5 py-2.5 text-small text-ink-muted"><span className="font-medium text-ink">About: </span>{s.about}</p>}
           <div className="flex flex-wrap gap-2">
-            {canRead && <Button variant="secondary" loading={m.read.isPending} icon={<Download className="size-4" />} onClick={() => m.read.mutate(undefined, { onSuccess: (r) => (r.unavailable_reason ? toast.error(r.detail) : toast.success(`Read ${r.platform_posts} posts`)), onError: fail })}>Read from Facebook</Button>}
+            {canRead && <Button variant="secondary" loading={m.read.isPending} icon={<Download className="size-4" />} onClick={() => m.read.mutate(undefined, { onSuccess: (r) => (r.unavailable_reason || r.platform_posts === 0 ? toast.error(r.detail || 'No posts with text were found') : toast.success(`Read ${r.platform_posts} posts`)), onError: fail })}>Read from Facebook</Button>}
             <Button variant="secondary" icon={<ClipboardPaste className="size-4" />} onClick={() => setPasting(true)}>Paste posts</Button>
             <Button loading={m.analyse.isPending} icon={<Sparkles className="size-4" />} onClick={() => m.analyse.mutate(undefined, { onError: fail })}>{analysis ? 'Analyse again' : 'Analyse this page'}</Button>
           </div>

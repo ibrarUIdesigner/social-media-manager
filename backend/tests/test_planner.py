@@ -70,6 +70,8 @@ def ai(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def _reset():
+    # No test may reach the real platform: unless a test installs its own, every call fails.
+    set_transport(httpx.MockTransport(lambda req: httpx.Response(500, json={"error": {}})))
     yield
     set_transport(None)
 
@@ -447,3 +449,25 @@ def test_command_center_nudges_a_page_with_nothing_planned(client, ai):
         if i["kind"] == "no_plan"
     ]
     assert nudges == []
+
+
+def test_analyse_reads_an_unread_connected_page_first(client, ai):
+    hh, wid, aid = page(client)
+    seen = []
+
+    def graph(req: httpx.Request) -> httpx.Response:
+        seen.append(req.url.path)
+        if req.url.path.endswith("/posts"):
+            data = [
+                {"id": f"1_{i}", "message": POSTS[i % 4], "created_time": "2026-11-20T10:00:00+0000"}
+                for i in range(4)
+            ]
+            return httpx.Response(200, json={"data": data})
+        return httpx.Response(200, json={"about": "A page about architecture", "category": "Blog"})
+
+    set_transport(httpx.MockTransport(graph))
+    ai.reply = json.dumps(ANALYSIS)
+    r = client.post(f"/api/planner/{aid}/analyse", headers=hh)  # no manual Read click
+    assert r.status_code == 200, r.text
+    assert any(p.endswith("/posts") for p in seen)
+    assert r.json()["sample"]["platform_posts"] == 4

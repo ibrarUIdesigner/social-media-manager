@@ -151,6 +151,11 @@ def read_page(db: Session, user: User, ws: Workspace, acct: SocialAccount) -> Pa
     snap.unavailable_reason, snap.detail = res.unavailable, res.detail
     if not res.unavailable:
         snap.posts = res.posts
+        if not res.posts:
+            snap.detail = (
+                "Facebook returned no posts with text. Photo-only posts and shares are skipped "
+                "because there is nothing to learn from; paste a few captions or describe the Page."
+            )
     audit(
         db, user, ws.id, "planner.read_page", "social_account", acct.id, {"posts": len(res.posts)}
     )
@@ -251,16 +256,31 @@ def _usage(db, user, ws, feature, provider, res, version):
     studio_svc.record_usage(db, user, ws, feature, provider, res, version)
 
 
+def _read_note(db: Session, acct: SocialAccount) -> str:
+    snap = db.scalar(select(PageSnapshot).where(PageSnapshot.social_account_id == acct.id))
+    return (snap.detail or "").strip() if snap and snap.unavailable_reason else ""
+
+
 def analyse(
     db: Session, user: User, ws: Workspace, provider: AIProvider, acct: SocialAccount
 ) -> PageAnalysis:
+    # A connected Page that was never read is read first, so the owner does not have to know to.
+    read_failed = ""
+    if acct.mode == "api":
+        snap = db.scalar(select(PageSnapshot).where(PageSnapshot.social_account_id == acct.id))
+        if snap is None or snap.fetched_at is None:
+            try:
+                read_page(db, user, ws, acct)
+            except PlannerError as exc:  # pasted posts or a profile can still be enough
+                read_failed = str(exc)
     m, _, sample = material(db, ws, acct)
     if len(m.posts) < MIN_POSTS_TO_ANALYSE and not (
         m.about or m.description or acct.focus or acct.audience
     ):
         raise PlannerError(
-            "There is not enough to analyse yet. Read the Page, paste a few of its posts, "
-            "or describe the Page in its profile."
+            "There is not enough to analyse yet"
+            + (f" ({read_failed or _read_note(db, acct)})" if read_failed or _read_note(db, acct) else "")
+            + ". Read the Page, paste a few of its posts, or describe the Page in its profile."
         )
     system, prompt = ai.build_analysis_prompts(db, ws.id, m)
     try:
