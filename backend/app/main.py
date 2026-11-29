@@ -20,12 +20,38 @@ from app.api import (
 from app.core.config import get_settings
 
 
+def _migrate() -> None:
+    """Apply Alembic migrations (opt-in via AUTO_MIGRATE; for serverless deploys)."""
+    from pathlib import Path
+
+    from alembic.config import Config
+
+    from alembic import command
+    from app.core.db import engine
+
+    root = Path(__file__).resolve().parents[1]
+    cfg = Config()
+    cfg.set_main_option("script_location", str(root / "alembic"))
+    lock = engine.dialect.name == "postgresql"
+    with engine.connect() as conn:  # advisory lock so concurrent cold starts don't race
+        if lock:
+            conn.exec_driver_sql("SELECT pg_advisory_lock(727274)")
+        try:
+            command.upgrade(cfg, "head")
+        finally:
+            if lock:
+                conn.exec_driver_sql("SELECT pg_advisory_unlock(727274)")
+                conn.commit()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     from app.core.db import SessionLocal
     from app.services.platform_config import reload_overrides
     from app.workers.scheduler import start_scheduler
 
+    if get_settings().auto_migrate:
+        _migrate()
     with SessionLocal() as db:  # credentials entered in the UI override .env
         try:
             reload_overrides(db)

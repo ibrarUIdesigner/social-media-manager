@@ -20,7 +20,13 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def _absolute_sqlite(cls, v: str) -> str:
-        """Resolve relative SQLite paths against backend/ so cwd never matters."""
+        """Resolve relative SQLite paths against backend/ so cwd never matters.
+
+        Also maps plain postgres:// / postgresql:// URLs (Neon, Vercel) to the psycopg 3 driver.
+        """
+        for plain in ("postgres://", "postgresql://"):
+            if v.startswith(plain):
+                return "postgresql+psycopg://" + v[len(plain) :]
         prefix = "sqlite:///"
         if v.startswith(prefix) and not Path(v[len(prefix) :]).is_absolute():
             return f"{prefix}{(BASE_DIR / v[len(prefix) :]).as_posix()}"
@@ -70,6 +76,7 @@ class Settings(BaseSettings):
     ai_price_output_per_mtok: float = 0
     # Publishing / media
     scheduler_enabled: bool = True
+    auto_migrate: bool = False  # run alembic upgrade head on startup (serverless deploys)
     scheduler_interval_seconds: int = 30
     stuck_publishing_minutes: int = 10
     analytics_interval_minutes: int = 180  # "several times daily"

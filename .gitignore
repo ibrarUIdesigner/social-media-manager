@@ -12,3 +12,6 @@ brandpilot.db
 .env
 *.tsbuildinfo
 storage/
+
+.vercel
+.env*
