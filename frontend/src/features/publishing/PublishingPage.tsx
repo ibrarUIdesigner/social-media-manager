@@ -45,8 +45,8 @@ export function PublishingPage() {
           </span>
           <div>
             <p className="font-display text-xl">{paused ? 'Publishing is paused' : 'Publishing is running'}</p>
-            <p className="text-sm text-ink-muted">{paused ? `${g.paused_reason || 'Nothing will be posted.'} Scheduled posts wait safely and are not lost.` : 'Due posts are published automatically about every 30 seconds.'}</p>
-            {!auto.data.scheduler_enabled && <p className="mt-1 text-sm text-danger-ink">The background scheduler is disabled (SCHEDULER_ENABLED=false). Scheduled posts will not go out.</p>}
+            <p className="text-sm text-ink-muted">{paused ? `${g.paused_reason || 'Nothing will be posted.'} Scheduled posts wait safely and are not lost.` : auto.data.external_cron ? 'Due posts are published by an external scheduler about every 5 minutes.' : 'Due posts are published automatically about every 30 seconds.'}</p>
+            {!auto.data.scheduler_enabled && !auto.data.external_cron && <p className="mt-1 text-sm text-danger-ink">The background scheduler is disabled (SCHEDULER_ENABLED=false). Scheduled posts will not go out.</p>}
           </div>
         </div>
         {paused

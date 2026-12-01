@@ -489,6 +489,7 @@ def _automation(db: Session, ws: Workspace) -> AutomationOut:
             _row(pub.get_setting(db, ws.id, p)) for p in ("linkedin", "x", "facebook", "instagram")
         ],
         scheduler_enabled=get_settings().scheduler_enabled,
+        external_cron=get_settings().external_cron,
     )
     db.commit()
     return out

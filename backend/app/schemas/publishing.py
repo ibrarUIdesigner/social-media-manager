@@ -98,6 +98,7 @@ class AutomationOut(BaseModel):
     workspace: AutomationRow
     platforms: list[AutomationRow]
     scheduler_enabled: bool
+    external_cron: bool = False
 
 
 class AutomationPatch(BaseModel):

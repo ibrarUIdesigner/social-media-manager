@@ -193,7 +193,7 @@ export interface AutomationRow {
   platform: Platform | null; is_paused: boolean; paused_reason: string; daily_post_limit: number | null
   quiet_start: string | null; quiet_end: string | null; max_retries: number
 }
-export interface Automation { workspace: AutomationRow; platforms: AutomationRow[]; scheduler_enabled: boolean }
+export interface Automation { workspace: AutomationRow; platforms: AutomationRow[]; scheduler_enabled: boolean; external_cron: boolean }
 
 // ---------------------------------------------------------------- analytics
 export interface Kpi {

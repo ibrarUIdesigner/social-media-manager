@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     ai_price_output_per_mtok: float = 0
     # Publishing / media
     scheduler_enabled: bool = True
+    external_cron: bool = False  # jobs are triggered via /api/cron/* (serverless), not in-process
     auto_migrate: bool = False  # run alembic upgrade head on startup (serverless deploys)
     scheduler_interval_seconds: int = 30
     stuck_publishing_minutes: int = 10
