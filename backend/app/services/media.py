@@ -1,6 +1,7 @@
 """Media library: safe storage, content sniffing, header metadata, per-platform checks.
 
-No image library is used: dimensions come from file headers. Video duration and size come
+Images are compressed on upload (services/compress.py); dimensions come from file headers.
+Video duration and size come
 from the MP4 container. Thumbnails need ffmpeg and are not generated (shown as Unavailable)."""
 
 import re
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import BASE_DIR, get_settings
 from app.models import MediaAsset, PostVariant, User, VariantMedia, Workspace
+from app.services.compress import compress_image
 from app.services.workspaces import audit
 
 CATEGORIES = (
@@ -200,6 +202,13 @@ def save_upload(
         mime, w, h, dur = sniff(tmp)
         if mime.startswith("image/") and total > MAX_IMAGE:
             raise MediaError("Image is too large (limit 10 MB).")
+        saved = {}
+        if mime in ("image/jpeg", "image/png", "image/webp"):
+            c = compress_image(tmp)
+            if c.changed:
+                saved = {"original_bytes": c.original_bytes}
+                total = c.new_bytes
+                mime, w, h, dur = sniff(tmp)
         key = f"{ws.id}/{uuid.uuid4().hex}{EXT[mime]}"
         tmp.replace(media_root() / key)
     except Exception:
@@ -221,7 +230,15 @@ def save_upload(
     )
     db.add(a)
     db.flush()
-    audit(db, user, ws.id, "media.upload", "media_asset", a.id, {"mime": mime, "bytes": total})
+    audit(
+        db,
+        user,
+        ws.id,
+        "media.upload",
+        "media_asset",
+        a.id,
+        {"mime": mime, "bytes": total, **saved},
+    )
     db.commit()
     return a
 

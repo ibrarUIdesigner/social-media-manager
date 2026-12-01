@@ -333,3 +333,8 @@ Run read-only against the connected Page. Verified: account check, follower coun
 - [x] Visual identity: brand colours and style on the Brand page, per-Page override in the page profile (migration 0013)
 - [x] Image prompt v3: brand, Page, colours, style, hierarchy and contrast rules, full post context
 - [x] Generate image button (Gemini, OpenRouter, AI/ML API, Cloudflare): **untested live**, mocked tests only
+
+### Media: compression on upload (2026-12-02)
+- [x] Images (JPEG, PNG, WebP) are resized to at most 2048 px, stripped of metadata (GPS, camera), re-encoded and stored only if smaller; transparency kept; WebP stored as JPEG or PNG; GIFs untouched. Original size is recorded in the audit log.
+- [x] New dependency: Pillow (image decoding and re-encoding; header sniffing cannot compress). 
+- [ ] Video is stored as uploaded: compressing it needs ffmpeg, which is not installed here.
