@@ -12,3 +12,4 @@ cryptography>=43
 python-multipart>=0.0.9
 apscheduler>=3.10
 psycopg[binary]>=3.2
+pillow>=10.4
